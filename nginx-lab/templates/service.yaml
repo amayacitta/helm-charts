@@ -14,7 +14,7 @@ spec:
   type: {{ .Values.service.type }}
   ports:
     - port: {{ .Values.service.port }}
-      targetPort: 8080
+      targetPort: {{ .Values.service.httpport }}
       protocol: TCP
   selector:
     app.aclab.uk/component: root
@@ -34,7 +34,7 @@ spec:
   type: {{ .Values.service.type }}
   ports:
     - port: {{ .Values.service.port }}
-      targetPort: 8080
+      targetPort: {{ .Values.service.httpport }}
       protocol: TCP
   selector:
     app.aclab.uk/component: pink
@@ -54,7 +54,7 @@ spec:
   type: {{ .Values.service.type }}
   ports:
     - port: {{ .Values.service.port }}
-      targetPort: 8080
+      targetPort: {{ .Values.service.httpport }}
       protocol: TCP
   selector:
     app.aclab.uk/component: blue
@@ -74,7 +74,7 @@ spec:
   type: {{ .Values.service.type }}
   ports:
     - port: {{ .Values.service.port }}
-      targetPort: 8080
+      targetPort: {{ .Values.service.httpport }}
       protocol: TCP
   selector:
     app.aclab.uk/component: green
@@ -96,7 +96,7 @@ spec:
   type: {{ .Values.service.type }}
   ports:
     - port: {{ .Values.service.port }}
-      targetPort: 8443
+      targetPort: {{ .Values.service.httpsport }}
       protocol: TCP
   selector:
     app.aclab.uk/component: root
@@ -116,7 +116,7 @@ spec:
   type: {{ .Values.service.type }}
   ports:
     - port: {{ .Values.service.port }}
-      targetPort: 8443
+      targetPort: {{ .Values.service.httpsport }}
       protocol: TCP
   selector:
     app.aclab.uk/component: pink
@@ -136,7 +136,7 @@ spec:
   type: {{ .Values.service.type }}
   ports:
     - port: {{ .Values.service.port }}
-      targetPort: 8443
+      targetPort: {{ .Values.service.httpsport }}
       protocol: TCP
   selector:
     app.aclab.uk/component: blue
@@ -156,7 +156,7 @@ spec:
   type: {{ .Values.service.type }}
   ports:
     - port: {{ .Values.service.port }}
-      targetPort: 8443
+      targetPort: {{ .Values.service.httpsport }}
       protocol: TCP
   selector:
     app.aclab.uk/component: green

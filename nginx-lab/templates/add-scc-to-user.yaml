@@ -1,0 +1,27 @@
+{{- if .Values.openshift.enabled }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: system:openshift:scc:privileged
+  namespace: {{ .Release.Namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: system:openshift:scc:privileged
+subjects:
+- kind: ServiceAccount
+  name: default
+  namespace: {{ .Release.Namespace }}
+- kind: ServiceAccount
+  name: {{ include "nginx-lab.serviceAccountName" . }}-root-sa
+  namespace: {{ .Release.Namespace }}
+- kind: ServiceAccount
+  name: {{ include "nginx-lab.serviceAccountName" . }}-blue-sa
+  namespace: {{ .Release.Namespace }}
+- kind: ServiceAccount
+  name: {{ include "nginx-lab.serviceAccountName" . }}-green-sa
+  namespace: {{ .Release.Namespace }}
+- kind: ServiceAccount
+  name: {{ include "nginx-lab.serviceAccountName" . }}-pink-sa
+  namespace: {{ .Release.Namespace }}  
+{{- end }}

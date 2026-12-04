@@ -11,6 +11,10 @@ global:
     app.aclab.uk/compliance: none
     app.aclab.uk/backup: disabled
 
+## openshift specific settings
+openshift:
+  enabled: true
+
 # external dns control for the application which is hard set with annotations only, ignoring the usual spec
 # the primary .hostnames will be used as the CNAME DNS record creation
 # i.e. hostnames index 0 > externaldns.target
@@ -109,6 +113,8 @@ service:
   type: ClusterIP
   # This sets the ports more information can be found here: https://kubernetes.io/docs/concepts/services-networking/service/#field-spec-ports
   port: 443
+  httpport: 8080
+  httpsport: 8443
 
 # This block is for AVI AKO http rule enablement
 # To use this disable passthrough mode in the ingress annotations
