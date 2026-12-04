@@ -11,9 +11,9 @@ global:
     app.aclab.uk/compliance: none
     app.aclab.uk/backup: disabled
 
-## openshift specific settings
+## openshift specific settings, like scc role binding
 openshift:
-  enabled: true
+  enabled: false
 
 # external dns control for the application which is hard set with annotations only, ignoring the usual spec
 # the primary .hostnames will be used as the CNAME DNS record creation
