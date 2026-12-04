@@ -71,15 +71,22 @@ jobs:
           if grep -q '^dependencies:' "${{ matrix.chart }}/Chart.yaml"; then
             helm dependency update "${{ matrix.chart }}"
           fi
-      - name: Lint
-        run: helm lint "${{ matrix.chart }}" $(ls "${{ matrix.chart }}"/values*.yaml 2>/dev/null | sed 's/^/-f /' | head -1)
-      - name: Template
+      - name: Lint and template
         run: |
           chart="${{ matrix.chart }}"
-          if [ -f "$chart/values.yaml" ]; then
+          # Value sets: extra CI values (chart/ci/*.yaml), else values-*.yaml, else chart defaults
+          sets=()
+          for f in "$chart"/ci/*.yaml; do [ -f "$f" ] && sets+=("$f"); done
+          if [ ${#sets[@]} -eq 0 ] && [ ! -f "$chart/values.yaml" ]; then
+            for f in "$chart"/values-*.yaml; do [ -f "$f" ] && sets+=("$f"); done
+          fi
+          if [ ${#sets[@]} -eq 0 ]; then
+            helm lint "$chart"
             helm template test "$chart" > /dev/null
           else
-            for f in "$chart"/values-*.yaml; do
+            for f in "${sets[@]}"; do
+              echo "== $f"
+              helm lint "$chart" -f "$f"
               helm template test "$chart" -f "$f" > /dev/null
             done
           fi
