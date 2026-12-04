@@ -1,0 +1,6 @@
+dependencies:
+- name: kubernetes-mcp-server
+  repository: oci://ghcr.io/containers/charts
+  version: 0.1.3
+digest: sha256:ab86ccb2219c616e8be1a51e0aa1c7a474cde4755ccd3d6ee92aef21d52bce73
+generated: "2026-12-04T15:56:09.961193Z"
