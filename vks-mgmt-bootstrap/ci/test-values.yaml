@@ -1,0 +1,5 @@
+# Dummy values used only by CI for lint/template; never deployed.
+certmanager:
+  ClusterIssuer:
+    publickey: ZHVtbXk=
+    privatekey: ZHVtbXk=
