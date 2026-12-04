@@ -89,7 +89,7 @@ jobs:
       packages: write
     strategy:
       fail-fast: false
-      max-parallel: 1 # push one chart at a time
+      max-parallel: 4 # push four charts at a time
       matrix:
         chart: ${{ fromJson(needs.detect.outputs.charts) }}
     steps:
