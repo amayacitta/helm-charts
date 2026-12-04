@@ -1,13 +1,19 @@
+# Validates Helm charts on PRs and publishes them to GHCR (OCI) on merge to main.
+# Pipeline: detect (list charts) -> validate (lint/template) -> publish
 name: Release Helm charts
 
 on:
+  # PRs touching files inside any subdirectory: validate only
   pull_request:
     paths:
       - "*/**"
+  # Merges to main: validate and publish
   push:
     branches: [main]
+  # Manual run
   workflow_dispatch:
 
+# Least-privilege default; the publish job adds packages: write itself
 permissions:
   contents: read
 
@@ -16,6 +22,8 @@ env:
   OCI_REPO: oci://ghcr.io/${{ github.repository_owner }}/helm-charts
 
 jobs:
+  # Job 1: list every chart directory (contains Chart.yaml) as a JSON array for the matrix.
+  # All charts are processed each run; publish skips versions that already exist.
   detect:
     runs-on: ubuntu-latest
     outputs:
@@ -23,49 +31,26 @@ jobs:
       any: ${{ steps.find.outputs.any }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
       - id: find
         run: |
-          set -euo pipefail
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            base="${{ github.event.pull_request.base.sha }}"
-          elif [ "${{ github.event_name }}" = "push" ] && [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]; then
-            base="${{ github.event.before }}"
-          else
-            base=""
-          fi
+          charts=$(for f in */Chart.yaml; do [ -f "$f" ] && dirname "$f"; done | jq -R . | jq -sc .)
+          echo "charts=$charts" >> "$GITHUB_OUTPUT"
+          # an empty matrix would fail, so flag whether any charts exist
+          echo "any=$([ "$charts" != "[]" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
-          if [ -z "$base" ]; then
-            dirs=$(ls -d */ | tr -d '/')
-          else
-            dirs=$(git diff --name-only "$base" "${{ github.sha }}" | cut -d/ -f1 | sort -u)
-          fi
-
-          charts=()
-          for d in $dirs; do
-            [ -f "$d/Chart.yaml" ] && charts+=("$d")
-          done
-
-          if [ ${#charts[@]} -eq 0 ]; then
-            echo "charts=[]" >> "$GITHUB_OUTPUT"
-            echo "any=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "charts=$(printf '%s\n' "${charts[@]}" | jq -R . | jq -sc .)" >> "$GITHUB_OUTPUT"
-            echo "any=true" >> "$GITHUB_OUTPUT"
-          fi
-
+  # Job 2: lint and render each chart (one matrix job per chart)
   validate:
     needs: detect
-    if: needs.detect.outputs.any == 'true'
+    if: needs.detect.outputs.any == 'true' # skip when there are no charts
     runs-on: ubuntu-latest
     strategy:
-      fail-fast: false
+      fail-fast: false # one failing chart does not cancel the others
       matrix:
         chart: ${{ fromJson(needs.detect.outputs.charts) }}
     steps:
       - uses: actions/checkout@v4
       - uses: azure/setup-helm@v4
+      # Fetch subchart dependencies, only if the chart declares any
       - name: Dependencies
         run: |
           if grep -q '^dependencies:' "${{ matrix.chart }}/Chart.yaml"; then
@@ -74,7 +59,10 @@ jobs:
       - name: Lint and template
         run: |
           chart="${{ matrix.chart }}"
-          # Value sets: extra CI values (chart/ci/*.yaml), else values-*.yaml, else chart defaults
+          # Choose which values files to test with, in order of preference:
+          #   1. <chart>/ci/*.yaml
+          #   2. <chart>/values-*.yaml (only if the chart has no values.yaml)
+          #   3. none: use the chart's built-in defaults
           sets=()
           for f in "$chart"/ci/*.yaml; do [ -f "$f" ] && sets+=("$f"); done
           if [ ${#sets[@]} -eq 0 ] && [ ! -f "$chart/values.yaml" ]; then
@@ -91,6 +79,7 @@ jobs:
             done
           fi
 
+  # Job 3: package and push charts to GHCR; main branch only, never on PRs
   publish:
     needs: [detect, validate]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.detect.outputs.any == 'true'
@@ -100,12 +89,13 @@ jobs:
       packages: write
     strategy:
       fail-fast: false
-      max-parallel: 1
+      max-parallel: 1 # push one chart at a time
       matrix:
         chart: ${{ fromJson(needs.detect.outputs.charts) }}
     steps:
       - uses: actions/checkout@v4
       - uses: azure/setup-helm@v4
+      # Authenticate to the registry using the built-in workflow token
       - name: Login to GHCR
         run: echo "${{ secrets.GITHUB_TOKEN }}" | helm registry login ${{ env.REGISTRY }} -u "${{ github.actor }}" --password-stdin
       - name: Package and push (skip existing versions)
@@ -115,6 +105,8 @@ jobs:
           name=$(grep -m1 '^name:' "$chart/Chart.yaml" | awk '{print $2}')
           version=$(grep -m1 '^version:' "$chart/Chart.yaml" | awk '{print $2}' | tr -d '"')
 
+          # Skip if this chart version is already in the registry (versions are immutable;
+          # bump version in Chart.yaml to release a change)
           if helm show chart "${OCI_REPO}/${name}" --version "$version" >/dev/null 2>&1; then
             echo "::notice::${name}:${version} already published, skipping"
             exit 0
@@ -123,5 +115,6 @@ jobs:
           if grep -q '^dependencies:' "$chart/Chart.yaml"; then
             helm dependency update "$chart"
           fi
+          # Package and push the chart as an OCI artifact
           helm package "$chart" --destination .packages
           helm push ".packages/${name}-${version}.tgz" "${OCI_REPO}"
