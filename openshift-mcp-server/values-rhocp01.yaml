@@ -1,0 +1,84 @@
+chart:
+  enabled: true
+
+kubernetes-mcp-server:
+  openshift: true
+
+  serviceAccount:
+    annotations:
+      serviceaccounts.openshift.io/oauth-redirecturi.mcp: https://mcp-server.apps.rhocp01.aclab.uk/oauth/callback
+
+  # Route traffic through the oauth-proxy sidecar instead of straight to the MCP server
+  service:
+    targetPort: oauth
+
+  config:
+    disable_localhost_protection: true
+
+  extraVolumes:
+    - name: oauth-cookie
+      secret:
+        secretName: mcp-oauth-proxy-cookie
+
+  extraContainers:
+    - name: oauth-proxy
+      image: quay.io/openshift/origin-oauth-proxy:5.0
+      args:
+        - --provider=openshift
+        - --http-address=:4180
+        - --https-address=
+        - --upstream=http://127.0.0.1:8080
+        - --openshift-service-account=in-cluster-openshift-mcp-server-kubernetes-mcp-server
+        - --cookie-secret-file=/etc/proxy/secrets/session_secret
+        - --cookie-secure=true
+        - --email-domain=*
+        - '--openshift-sar={"namespace":"openshift-mcp-server","resource":"services","resourceName":"in-cluster-openshift-mcp-server-kubernetes-mcp-server","verb":"get"}'
+        - '--openshift-delegate-urls={"/":{"resource":"services","namespace":"openshift-mcp-server","resourceName":"in-cluster-openshift-mcp-server-kubernetes-mcp-server","verb":"get"}}'
+        - --skip-auth-regex=^/healthz$
+        - --pass-access-token
+      ports:
+        - name: oauth
+          containerPort: 4180
+          protocol: TCP
+      volumeMounts:
+        - name: oauth-cookie
+          mountPath: /etc/proxy/secrets
+          readOnly: true
+      securityContext:
+        allowPrivilegeEscalation: false
+        runAsNonRoot: true
+        capabilities:
+          drop:
+            - ALL
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+        limits:
+          cpu: 100m
+          memory: 64Mi
+
+  ingress:
+    enabled: true
+    className: "openshift-default"
+    annotations: 
+      route.openshift.io/termination: edge
+    host: "mcp-server.apps.rhocp01.aclab.uk"
+    path: /
+    pathType: ImplementationSpecific
+    termination: edge
+    hosts:
+      - "mcp-server.apps.rhocp01.aclab.uk"
+    tls:
+      secretName: mcp-server-tls-secret
+
+  rbac:
+    extraClusterRoleBindings:
+      - name: use-view-role
+        roleRef:
+          name: view
+          external: true
+      - name: use-auth-delegator-role
+        roleRef:
+          name: system:auth-delegator
+          external: true

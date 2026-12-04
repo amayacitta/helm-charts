@@ -1,5 +1,5 @@
 apiVersion: v2
-name: aclab-nginx
+name: nginx-lab
 description: A Test Helm chart for amayacitta.co.uk
 
 # A chart can be either an 'application' or a 'library' chart.

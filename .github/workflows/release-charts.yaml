@@ -1,0 +1,120 @@
+name: Release Helm charts
+
+on:
+  pull_request:
+    paths:
+      - "*/**"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY: ghcr.io
+  OCI_REPO: oci://ghcr.io/${{ github.repository_owner }}/helm-charts
+
+jobs:
+  detect:
+    runs-on: ubuntu-latest
+    outputs:
+      charts: ${{ steps.find.outputs.charts }}
+      any: ${{ steps.find.outputs.any }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: find
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            base="${{ github.event.pull_request.base.sha }}"
+          elif [ "${{ github.event_name }}" = "push" ] && [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]; then
+            base="${{ github.event.before }}"
+          else
+            base=""
+          fi
+
+          if [ -z "$base" ]; then
+            dirs=$(ls -d */ | tr -d '/')
+          else
+            dirs=$(git diff --name-only "$base" "${{ github.sha }}" | cut -d/ -f1 | sort -u)
+          fi
+
+          charts=()
+          for d in $dirs; do
+            [ -f "$d/Chart.yaml" ] && charts+=("$d")
+          done
+
+          if [ ${#charts[@]} -eq 0 ]; then
+            echo "charts=[]" >> "$GITHUB_OUTPUT"
+            echo "any=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "charts=$(printf '%s\n' "${charts[@]}" | jq -R . | jq -sc .)" >> "$GITHUB_OUTPUT"
+            echo "any=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  validate:
+    needs: detect
+    if: needs.detect.outputs.any == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        chart: ${{ fromJson(needs.detect.outputs.charts) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - name: Dependencies
+        run: |
+          if grep -q '^dependencies:' "${{ matrix.chart }}/Chart.yaml"; then
+            helm dependency update "${{ matrix.chart }}"
+          fi
+      - name: Lint
+        run: helm lint "${{ matrix.chart }}" $(ls "${{ matrix.chart }}"/values*.yaml 2>/dev/null | sed 's/^/-f /' | head -1)
+      - name: Template
+        run: |
+          chart="${{ matrix.chart }}"
+          if [ -f "$chart/values.yaml" ]; then
+            helm template test "$chart" > /dev/null
+          else
+            for f in "$chart"/values-*.yaml; do
+              helm template test "$chart" -f "$f" > /dev/null
+            done
+          fi
+
+  publish:
+    needs: [detect, validate]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.detect.outputs.any == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        chart: ${{ fromJson(needs.detect.outputs.charts) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - name: Login to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | helm registry login ${{ env.REGISTRY }} -u "${{ github.actor }}" --password-stdin
+      - name: Package and push (skip existing versions)
+        run: |
+          set -euo pipefail
+          chart="${{ matrix.chart }}"
+          name=$(grep -m1 '^name:' "$chart/Chart.yaml" | awk '{print $2}')
+          version=$(grep -m1 '^version:' "$chart/Chart.yaml" | awk '{print $2}' | tr -d '"')
+
+          if helm show chart "${OCI_REPO}/${name}" --version "$version" >/dev/null 2>&1; then
+            echo "::notice::${name}:${version} already published, skipping"
+            exit 0
+          fi
+
+          if grep -q '^dependencies:' "$chart/Chart.yaml"; then
+            helm dependency update "$chart"
+          fi
+          helm package "$chart" --destination .packages
+          helm push ".packages/${name}-${version}.tgz" "${OCI_REPO}"
