@@ -5,7 +5,7 @@ global:
   annotations: {}
 
 # Argo CD sync waves (lower syncs first; ignored by plain `helm install`).
-# Order: identity/config/policy -> certificate -> image build -> workload -> exposure.
+# Order: identity/config/policy -> certificate -> workload -> exposure.
 argocd:
   enabled: true
   syncWaves:
@@ -13,7 +13,6 @@ argocd:
     configMap: -10
     networkPolicy: -10
     certificate: -5  # TLS secret must exist before pods mount it
-    build: 0  # ImageStream/BuildConfig before the Deployment references the image
     service: 5
     deployment: 5
     route: 10  # expose only once the workload is syncing/healthy
@@ -24,12 +23,13 @@ argocd:
 replicaCount: 2
 
 image:
-  # Image containing the built Docusaurus `build/` output served by nginx.
-  # When build.enabled=true this is ignored and the ImageStream tag is used.
-  repository: image-registry.openshift-image-registry.svc:5000/ac/docusaurus
+  # Image containing the built Docusaurus `build/` output served by nginx
+  # (built by CI from the site repo). Argo CD Image Updater can overwrite `tag`.
+  repository: ghcr.io/amayacitta/docusaurus
   tag: latest
   pullPolicy: IfNotPresent
 
+# Required when the image is in a private registry, e.g. [{ name: ghcr-pull }]
 imagePullSecrets: []
 nameOverride: ""
 fullnameOverride: ""
@@ -82,52 +82,6 @@ ingress:
     - host: docs.example.com
       paths: [/]
   tls: []
-
-# Optional in-cluster build: git -> multi-stage Dockerfile -> ImageStream
-build:
-  enabled: false
-  git:
-    uri: https://github.com/example/my-docusaurus-site.git
-    ref: main
-    contextDir: ""
-    # false: public repo, no credentials used anywhere.
-    # true: private repo; credentialsSecret is required and is used by both the
-    # BuildConfig (sourceSecret) and the poller.
-    private: false
-    # basic-auth secret (keys: username, password/token); created outside the chart
-    credentialsSecret: ""
-    # Optional: render a SealedSecret (bitnami.com/v1alpha1) producing the
-    # credentialsSecret above. Only used when private=true. Paste the `spec`
-    # from your kubeseal output here (works in Argo CD values/valuesObject).
-    # The chart forces template.metadata.name to credentialsSecret and defaults
-    # template.type to kubernetes.io/basic-auth. Seal with the same name and
-    # namespace (strict scope). Keys must be username and password.
-    sealedSecret:
-      enabled: false
-      spec: {}
-      # spec:
-      #   encryptedData:
-      #     username: AgB...
-      #     password: AgC...
-  nodeImage: registry.access.redhat.com/ubi9/nodejs-20
-  runtimeImage: docker.io/nginxinc/nginx-unprivileged:1.27-alpine
-  buildDir: build
-  buildCommand: npm run build
-  resources:
-    requests: { cpu: 500m, memory: 1Gi }
-    limits: { cpu: "2", memory: 3Gi }
-  triggers:
-    configChange: true
-    imageChange: true    # rebuild when the scheduled-import base image tags change
-  # Outbound git poller: a CronJob in the cluster compares the remote commit with
-  # the last one built and starts a build on change (no inbound webhook needed).
-  poll:
-    enabled: true
-    schedule: "*/5 * * * *"
-    image: image-registry.openshift-image-registry.svc:5000/openshift/tools:latest
-    resources:
-      requests: { cpu: 10m, memory: 32Mi }
-      limits: { cpu: 100m, memory: 128Mi }
 
 # nginx config for a static SPA-ish docs site
 nginx:

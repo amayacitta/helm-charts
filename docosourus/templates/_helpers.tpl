@@ -26,11 +26,7 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- else }}{{ default "default" .Values.serviceAccount.name }}{{ end }}
 {{- end }}
 {{- define "docusaurus.image" -}}
-{{- if .Values.build.enabled -}}
-{{ printf "image-registry.openshift-image-registry.svc:5000/%s/%s:latest" .Release.Namespace (include "docusaurus.fullname" .) }}
-{{- else -}}
 {{ printf "%s:%s" .Values.image.repository .Values.image.tag }}
-{{- end -}}
 {{- end }}
 {{- /* usage: include "docusaurus.annotations" (list . .Values.x.annotations "waveKey") ; global annotations merged under local ones */ -}}
 {{- define "docusaurus.annotations" -}}

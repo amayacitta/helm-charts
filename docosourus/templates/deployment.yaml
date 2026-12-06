@@ -3,11 +3,7 @@ kind: Deployment
 metadata:
   name: {{ include "docusaurus.fullname" . }}
   labels: {{- include "docusaurus.labels" . | nindent 4 }}
-  {{- $a := dict }}
-  {{- if .Values.build.enabled }}
-  {{- $_ := set $a "image.openshift.io/triggers" (printf `[{"from":{"kind":"ImageStreamTag","name":"%s:latest"},"fieldPath":"spec.template.spec.containers[?(@.name==\"docusaurus\")].image"}]` (include "docusaurus.fullname" .)) }}
-  {{- end }}
-  {{- with (include "docusaurus.annotations" (list . $a "deployment")) }}
+  {{- with (include "docusaurus.annotations" (list . nil "deployment")) }}
   annotations: {{- . | nindent 4 }}
   {{- end }}
 spec:
