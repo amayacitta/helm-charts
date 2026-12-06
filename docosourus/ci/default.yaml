@@ -1,0 +1,3 @@
+# values used by CI lint/template (route.host is mandatory with cert-manager)
+route:
+  host: docs.apps.example.com

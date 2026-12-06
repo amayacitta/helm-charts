@@ -1,0 +1,4 @@
+build:
+  enabled: true
+route:
+  host: docs.apps.example.com

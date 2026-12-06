@@ -1,0 +1,7 @@
+Docusaurus deployed as {{ include "docusaurus.fullname" . }}.
+{{- if .Values.build.enabled }}
+Start a build:  oc start-build {{ include "docusaurus.fullname" . }} -n {{ .Release.Namespace }} --follow
+{{- end }}
+{{- if .Values.route.enabled }}
+URL: oc get route {{ include "docusaurus.fullname" . }} -n {{ .Release.Namespace }} -o jsonpath='https://{.spec.host}{"\n"}'
+{{- end }}

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: docusaurus
+description: Docusaurus static site served by unprivileged nginx on OpenShift (optional in-cluster build via BuildConfig)
+type: application
+version: 0.1.0
+appVersion: "3.x"

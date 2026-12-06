@@ -1,0 +1,14 @@
+{{- if .Values.pdb.enabled }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "docusaurus.fullname" . }}
+  labels: {{- include "docusaurus.labels" . | nindent 4 }}
+  {{- with (include "docusaurus.annotations" (list . nil "pdb")) }}
+  annotations: {{- . | nindent 4 }}
+  {{- end }}
+spec:
+  minAvailable: {{ .Values.pdb.minAvailable }}
+  selector:
+    matchLabels: {{- include "docusaurus.selectorLabels" . | nindent 6 }}
+{{- end }}

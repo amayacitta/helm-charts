@@ -1,0 +1,37 @@
+{{- if .Values.certManager.enabled }}
+{{- $fn := include "docusaurus.fullname" . }}
+{{- $host := .Values.route.host }}
+{{- if and .Values.route.enabled (not $host) }}
+{{- fail "route.host is required when certManager.enabled=true (passthrough route, host must be in the certificate SANs)" }}
+{{- end }}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ $fn }}
+  labels: {{- include "docusaurus.labels" . | nindent 4 }}
+  {{- with (include "docusaurus.annotations" (list . nil "certificate")) }}
+  annotations: {{- . | nindent 4 }}
+  {{- end }}
+spec:
+  secretName: {{ $fn }}-tls
+  duration: {{ .Values.certManager.duration }}
+  renewBefore: {{ .Values.certManager.renewBefore }}
+  commonName: {{ default (printf "%s.%s.svc" $fn .Release.Namespace) $host }}
+  dnsNames:
+    - {{ $fn }}
+    - {{ $fn }}.{{ .Release.Namespace }}
+    - {{ $fn }}.{{ .Release.Namespace }}.svc
+    - {{ $fn }}.{{ .Release.Namespace }}.svc.cluster.local
+    {{- with $host }}
+    - {{ . }}
+    {{- end }}
+    {{- range .Values.ingress.hosts }}{{ if $.Values.ingress.enabled }}
+    - {{ .host }}
+    {{- end }}{{ end }}
+    {{- range .Values.certManager.extraDnsNames }}
+    - {{ . }}
+    {{- end }}
+  privateKey: {{- toYaml .Values.certManager.privateKey | nindent 4 }}
+  usages: [server auth, digital signature, key encipherment]
+  issuerRef: {{- toYaml .Values.certManager.issuerRef | nindent 4 }}
+{{- end }}

@@ -1,0 +1,33 @@
+{{- if .Values.route.enabled }}
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: {{ include "docusaurus.fullname" . }}
+  labels: {{- include "docusaurus.labels" . | nindent 4 }}
+  {{- with (include "docusaurus.annotations" (list . .Values.route.annotations "route")) }}
+  annotations: {{- . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with .Values.route.host }}
+  host: {{ . }}
+  {{- end }}
+  {{- with .Values.route.path }}
+  path: {{ . }}
+  {{- end }}
+  to:
+    kind: Service
+    name: {{ include "docusaurus.fullname" . }}
+    weight: 100
+  port:
+    targetPort: {{ ternary "https" "http" .Values.certManager.enabled }}
+  {{- if .Values.certManager.enabled }}
+  tls:
+    termination: passthrough
+    insecureEdgeTerminationPolicy: Redirect
+  {{- else }}
+  {{- with .Values.route.tls }}
+  tls: {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- end }}
+  wildcardPolicy: None
+{{- end }}
