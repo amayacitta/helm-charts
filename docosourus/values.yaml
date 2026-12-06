@@ -96,6 +96,19 @@ build:
     private: false
     # basic-auth secret (keys: username, password/token); created outside the chart
     credentialsSecret: ""
+    # Optional: render a SealedSecret (bitnami.com/v1alpha1) producing the
+    # credentialsSecret above. Only used when private=true. Paste the `spec`
+    # from your kubeseal output here (works in Argo CD values/valuesObject).
+    # The chart forces template.metadata.name to credentialsSecret and defaults
+    # template.type to kubernetes.io/basic-auth. Seal with the same name and
+    # namespace (strict scope). Keys must be username and password.
+    sealedSecret:
+      enabled: false
+      spec: {}
+      # spec:
+      #   encryptedData:
+      #     username: AgB...
+      #     password: AgC...
   nodeImage: registry.access.redhat.com/ubi9/nodejs-20
   runtimeImage: docker.io/nginxinc/nginx-unprivileged:1.27-alpine
   buildDir: build

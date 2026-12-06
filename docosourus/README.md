@@ -93,6 +93,8 @@ Start a build manually with `oc start-build docusaurus -n ac --follow`.
 | `build.git.uri` / `ref` | placeholder / `main` | Site repository |
 | `build.git.private` | `false` | `true` for a private repo; requires `credentialsSecret` |
 | `build.git.credentialsSecret` | `""` | Basic-auth secret used by the build and the poller when `private=true` |
+| `build.git.sealedSecret.enabled` | `false` | Render a SealedSecret named `credentialsSecret` (requires `private=true`) |
+| `build.git.sealedSecret.spec` | `{}` | Full SealedSecret `spec` (paste from `kubeseal` output; needs `encryptedData.username`/`password`). Name is forced to `credentialsSecret`, type defaults to `kubernetes.io/basic-auth` |
 | `build.poll.enabled` / `schedule` | `true` / `*/5 * * * *` | Outbound Git poller |
 | `global.labels` / `global.annotations` | `{}` | Applied to every resource |
 | `argocd.enabled` / `argocd.syncWaves` | `true` / see `values.yaml` | Sync-wave annotations |
