@@ -1,0 +1,5 @@
+# plain edge Route, no cert-manager
+route:
+  host: docs.apps.example.com
+certManager:
+  enabled: false

@@ -1,0 +1,15 @@
+# Ingress instead of Route, HPA instead of fixed replicas, private registry pull secret
+route:
+  enabled: false
+  host: docs.apps.example.com
+ingress:
+  enabled: true
+  hosts:
+    - host: docs.apps.example.com
+      paths: [/]
+autoscaling:
+  enabled: true
+imagePullSecrets:
+  - name: pull-secret
+image:
+  tag: sha-abc123

@@ -22,8 +22,7 @@ Helm chart that serves a [Docusaurus](https://docusaurus.io) static site from un
 helm upgrade -i docusaurus oci://ghcr.io/amayacitta/helm-charts/docusaurus --version <chart-version> -n ac --create-namespace \
   --set route.host=docs.apps.example.com \
   --set image.repository=ghcr.io/<github-user>/docusaurus \
-  --set image.tag=<tag> \
-  --set 'imagePullSecrets[0].name=ghcr-pull'
+  --set image.tag=<tag>
 ```
 
 Preview without changing anything:
