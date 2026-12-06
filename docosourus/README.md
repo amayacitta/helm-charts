@@ -16,20 +16,73 @@ Helm chart that serves a [Docusaurus](https://docusaurus.io) static site from un
 | cert-manager with a ClusterIssuer | default: `cluster-issuer` (override with `certManager.issuerRef.name`) |
 | A Docusaurus site repo | needs `package.json` and a working `npm run build` (only for the in-cluster build) |
 
-## 1. (Private site repo only) create a Git credential secret
+## 1. (Private site repo only) provide a Git credential secret
 
-Create a GitHub personal access token with read access to the site repo, then:
+Create a GitHub personal access token with read access to the site repo. The build (`sourceSecret`) and the poller both read one basic-auth secret named by `build.git.credentialsSecret`, with keys `username` and `password` (the token). Set `build.git.private=true` and choose **one** of the paths below.
+
+| Path | Who creates the secret | Good for |
+|---|---|---|
+| A. Manual with `oc` | You, out of band | Quick installs, `helm` CLI |
+| B. Chart-rendered SealedSecret | Chart, from a `kubeseal` spec you supply | Argo CD / GitOps, no secret in Git in plain text |
+| C. Standalone SealedSecret / external secret | Your own manifest or operator (e.g. External Secrets) | Secret lifecycle managed outside the chart |
+
+### A. Manual secret with `oc`
 
 ```bash
-oc new-project ac   # skip if it already exists
-
 oc create secret generic docusaurus-git -n ac \
   --type=kubernetes.io/basic-auth \
   --from-literal=username=<github-user> \
   --from-literal=password=<personal-access-token>
 ```
 
-The chart does not create this secret, so credentials never go in Git.
+Leave `build.git.sealedSecret.enabled=false` (the default); the chart only references the secret.
+
+### B. SealedSecret rendered by the chart (works with Argo CD)
+
+Seal the credentials with `kubeseal`. The secret name and namespace must match `credentialsSecret` and the target namespace, because SealedSecrets use strict scope by default.
+
+```bash
+oc create secret generic docusaurus-git -n ac \
+  --type=kubernetes.io/basic-auth \
+  --from-literal=username=<github-user> \
+  --from-literal=password=<personal-access-token> \
+  --dry-run=client -o yaml \
+| kubeseal --controller-namespace sealed-secrets --controller-name sealed-secrets \
+    -n ac --format yaml > docusaurus-git-sealed.yaml
+```
+
+Adjust the controller flags to your install (or use `--cert <pem>` offline). Copy the `spec` from the output into your values, for example an Argo CD `valuesObject`:
+
+```yaml
+build:
+  enabled: true
+  git:
+    private: true
+    credentialsSecret: docusaurus-git
+    sealedSecret:
+      enabled: true
+      spec:
+        encryptedData:
+          username: AgB...
+          password: AgC...
+```
+
+The chart forces `template.metadata.name` to `credentialsSecret` and defaults `template.type` to `kubernetes.io/basic-auth`, so a pasted spec cannot drift from the name the build uses. The ciphertext is safe to commit to Git. With plain `helm`, pass the same values with `-f values.yaml`.
+
+The chart doesn't render scope annotations, so use the default strict scope (or option C for namespace-wide/cluster-wide sealing).
+
+### C. Standalone SealedSecret or external secret
+
+Apply your own `SealedSecret`, `ExternalSecret` or similar so that a basic-auth secret named `docusaurus-git` (keys `username`, `password`) exists in the release namespace, and keep `build.git.sealedSecret.enabled=false`. Sync it before the chart, e.g. with a lower Argo sync wave.
+
+### Verify
+
+```bash
+oc get sealedsecret,secret docusaurus-git -n ac
+oc describe sealedsecret docusaurus-git -n ac   # look for a Synced condition
+```
+
+If the controller reports a decrypt error, the sealed name or namespace doesn't match.
 
 ## 2. Install or upgrade
 
@@ -47,7 +100,7 @@ helm upgrade -i docusaurus oci://ghcr.io/amayacitta/helm-charts/docusaurus --ver
   --set build.git.credentialsSecret=docusaurus-git
 ```
 
-For a public site repo, omit the two `private`/`credentialsSecret` flags (`build.git.private` defaults to `false`, and no credentials are referenced). With `private=true` the install fails unless `credentialsSecret` is set.
+For a public site repo, omit the `private`/`credentialsSecret` flags (`build.git.private` defaults to `false`, and no credentials are referenced). With `private=true` the install fails unless `credentialsSecret` is set.
 
 **Pre-built image (no in-cluster build)**
 
@@ -105,6 +158,8 @@ See `helm/values.yaml` for everything.
 ## Argo CD
 
 The sync waves are applied automatically. Order: ServiceAccount, ConfigMap, NetworkPolicy (-10), Certificate (-5), build resources (0), Service and Deployment (5), Route, Ingress, PDB, HPA (10). Disable with `--set argocd.enabled=false`.
+
+The chart-rendered SealedSecret (path B in section 1) is a build resource and is synced at wave 0, alongside the BuildConfig. Because Argo cannot take `--set` flags, supply the sealed `spec` via the Application's `helm.valuesObject` (or a values file in the repo). Argo CD needs the SealedSecret CRD to be installed, otherwise the sync fails; add `SkipDryRunOnMissingResource=true` if the CRD arrives in the same sync.
 
 ## Uninstall
 
