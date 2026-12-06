@@ -1,6 +1,6 @@
-# Docusaurus on OpenShift
+# Docusourus on OpenShift
 
-Helm chart that serves a [Docusaurus](https://docusaurus.io) static site from unprivileged nginx on OpenShift. The image is built by CI from the site repo; this chart only deploys it.
+Helm chart that serves a [Docusaurus](Docusourus) static site from unprivileged nginx. The image is built by CI from the site repo; this chart only deploys it.
 
 - TLS from cert-manager (`cluster-issuer`), terminated in-pod, exposed via a **passthrough Route**
 - Argo CD sync waves (steps of 5), global labels/annotations, PDB, HPA, NetworkPolicy
@@ -19,7 +19,7 @@ Helm chart that serves a [Docusaurus](https://docusaurus.io) static site from un
 ## Install or upgrade
 
 ```bash
-helm upgrade -i docusaurus oci://ghcr.io/amayacitta/helm-charts/docusaurus --version <chart-version> -n ac --create-namespace \
+helm upgrade -i docusaurus oci://ghcr.io/amayacitta/helm-charts/docusaurus --version <chart-version> -n <namespace> --create-namespace \
   --set route.host=docs.apps.example.com \
   --set image.repository=ghcr.io/<github-user>/docusaurus \
   --set image.tag=<tag>
@@ -28,14 +28,14 @@ helm upgrade -i docusaurus oci://ghcr.io/amayacitta/helm-charts/docusaurus --ver
 Preview without changing anything:
 
 ```bash
-helm template docusaurus oci://ghcr.io/amayacitta/helm-charts/docusaurus --version <chart-version> -n ac --set route.host=docs.apps.example.com | oc apply -n ac --dry-run=server -f -
+helm template docusaurus oci://ghcr.io/amayacitta/helm-charts/docusaurus --version <chart-version> -n <namespace> --set route.host=docs.apps.example.com | oc apply -n <namespace> --dry-run=server -f -
 ```
 
 ## Verify
 
 ```bash
-oc get certificate,route,pods -n ac
-echo "https://$(oc get route docusaurus -n ac -o jsonpath='{.spec.host}')"
+oc get certificate,route,pods -n <namespace>
+echo "https://$(oc get route docusaurus -n <namespace> -o jsonpath='{.spec.host}')"
 ```
 
 The certificate is signed by the cluster's internal CA, so browsers warn unless that CA is trusted.
@@ -68,6 +68,6 @@ The sync waves are applied automatically. Order: ServiceAccount, ConfigMap, Netw
 ## Uninstall
 
 ```bash
-helm uninstall docusaurus -n ac
-oc delete secret docusaurus-tls -n ac --ignore-not-found
+helm uninstall docusaurus -n <namespace>
+oc delete secret docusaurus-tls -n <namespace> --ignore-not-found
 ```
