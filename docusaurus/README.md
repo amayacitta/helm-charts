@@ -1,4 +1,4 @@
-# Docusourus on OpenShift
+# Docusaurus on OpenShift
 
 Helm chart that serves a [Docusaurus](Docusourus) static site from unprivileged nginx. The image is built by CI from the site repo; this chart only deploys it.
 
