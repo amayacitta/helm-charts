@@ -43,11 +43,11 @@ helm upgrade -i docusaurus oci://ghcr.io/amayacitta/helm-charts/docusaurus --ver
   --set build.enabled=true \
   --set build.git.uri=https://github.com/<github-user>/<site-repo>.git \
   --set build.git.ref=main \
-  --set build.git.sourceSecret=docusaurus-git \
-  --set build.poll.credentialsSecret=docusaurus-git
+  --set build.git.private=true \
+  --set build.git.credentialsSecret=docusaurus-git
 ```
 
-For a public site repo, omit the two secret flags.
+For a public site repo, omit the two `private`/`credentialsSecret` flags (`build.git.private` defaults to `false`, and no credentials are referenced). With `private=true` the install fails unless `credentialsSecret` is set.
 
 **Pre-built image (no in-cluster build)**
 
@@ -90,8 +90,10 @@ Start a build manually with `oc start-build docusaurus -n ac --follow`.
 | `certManager.enabled` | `true` | Issue a certificate and serve HTTPS in-pod; `false` reverts to an edge Route |
 | `certManager.issuerRef.name` | `cluster-issuer` | Issuer to use |
 | `build.enabled` | `false` | In-cluster Git build |
-| `build.git.uri` / `ref` / `sourceSecret` | placeholder / `main` / `""` | Site repository |
-| `build.poll.enabled` / `schedule` / `credentialsSecret` | `true` / `*/5 * * * *` / `""` | Outbound Git poller |
+| `build.git.uri` / `ref` | placeholder / `main` | Site repository |
+| `build.git.private` | `false` | `true` for a private repo; requires `credentialsSecret` |
+| `build.git.credentialsSecret` | `""` | Basic-auth secret used by the build and the poller when `private=true` |
+| `build.poll.enabled` / `schedule` | `true` / `*/5 * * * *` | Outbound Git poller |
 | `global.labels` / `global.annotations` | `{}` | Applied to every resource |
 | `argocd.enabled` / `argocd.syncWaves` | `true` / see `values.yaml` | Sync-wave annotations |
 | `replicaCount`, `autoscaling.*`, `pdb.*`, `resources` | | Scaling and availability |

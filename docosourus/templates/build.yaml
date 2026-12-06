@@ -38,9 +38,9 @@ spec:
     {{- with .Values.build.git.contextDir }}
     contextDir: {{ . }}
     {{- end }}
-    {{- with .Values.build.git.sourceSecret }}
+    {{- if .Values.build.git.private }}
     sourceSecret:
-      name: {{ . }}
+      name: {{ required "build.git.credentialsSecret is required when build.git.private=true" .Values.build.git.credentialsSecret }}
     {{- end }}
     dockerfile: |
       FROM {{ .Values.build.nodeImage }} AS build

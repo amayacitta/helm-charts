@@ -90,7 +90,12 @@ build:
     uri: https://github.com/example/my-docusaurus-site.git
     ref: main
     contextDir: ""
-    sourceSecret: ""
+    # false: public repo, no credentials used anywhere.
+    # true: private repo; credentialsSecret is required and is used by both the
+    # BuildConfig (sourceSecret) and the poller.
+    private: false
+    # basic-auth secret (keys: username, password/token); created outside the chart
+    credentialsSecret: ""
   nodeImage: registry.access.redhat.com/ubi9/nodejs-20
   runtimeImage: docker.io/nginxinc/nginx-unprivileged:1.27-alpine
   buildDir: build
@@ -107,7 +112,6 @@ build:
     enabled: true
     schedule: "*/5 * * * *"
     image: image-registry.openshift-image-registry.svc:5000/openshift/tools:latest
-    credentialsSecret: ""   # optional basic-auth secret (keys: username, password/token) for private https repos
     resources:
       requests: { cpu: 10m, memory: 32Mi }
       limits: { cpu: 100m, memory: 128Mi }
