@@ -7,7 +7,7 @@ Collection of helm charts
 | Chart | Description |
 |---|---|
 | amko | Avi Kubernetes Operator (customised) |
-| docusaurus | Docusaurus static site on OpenShift (cert-manager TLS, in-cluster build) |
+| docusaurus | Docusaurus static site on OpenShift |
 | nginx-lab | Test nginx chart |
 | ocp-bootstrap | OCP bootstrap ApplicationSets |
 | okd-bootstrap | OKD bootstrap ApplicationSets |
