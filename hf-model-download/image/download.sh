@@ -17,8 +17,43 @@ if [ -n "${EXCLUDE:-}" ]; then
 fi
 
 echo "Downloading: $args"
+
+# Best-effort expected size in GB (honours revision and include/exclude globs)
+total_gb=$(python3 - <<'PY' 2>/dev/null || true
+import os
+from fnmatch import fnmatch
+from huggingface_hub import HfApi
+split = lambda v: [p for p in os.environ.get(v, "").split(",") if p]
+inc, exc = split("INCLUDE"), split("EXCLUDE")
+info = HfApi().repo_info(os.environ["MODEL_ID"], repo_type=os.environ.get("REPO_TYPE", "model"),
+                         revision=os.environ.get("REVISION") or None, files_metadata=True)
+total = sum(s.size or 0 for s in info.siblings
+            if (not inc or any(fnmatch(s.rfilename, p) for p in inc))
+            and not any(fnmatch(s.rfilename, p) for p in exc))
+print(f"{total / 1024**3:.2f}")
+PY
+)
+[ -n "$total_gb" ] && echo "Expected download size: ${total_gb} GB"
+
+# Log progress in GB every PROGRESS_INTERVAL seconds (includes in-flight .incomplete files)
+progress() {
+  while true; do
+    sleep "${PROGRESS_INTERVAL:-30}"
+    kb=$(du -sk "${LOCAL_DIR:-/data}" 2>/dev/null | cut -f1)
+    awk -v kb="${kb:-0}" -v t="$total_gb" 'BEGIN {
+      g = kb / 1024 / 1024
+      if (t + 0 > 0) printf "Progress: %.2f / %.2f GB (%.1f%%)\n", g, t, g / t * 100
+      else printf "Progress: %.2f GB downloaded\n", g
+    }'
+  done
+}
+progress &
+progress_pid=$!
+
 # shellcheck disable=SC2086
-hf download $args
+if hf download $args; then rc=0; else rc=$?; fi
+kill "$progress_pid" 2>/dev/null || true
+[ "$rc" -eq 0 ] || exit "$rc"
 echo "Download complete"
 du -sh "${LOCAL_DIR:-/data}" 2>/dev/null || true
 
