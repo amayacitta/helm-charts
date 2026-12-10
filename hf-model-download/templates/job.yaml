@@ -48,6 +48,35 @@ spec:
       affinity:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      {{- if .Values.volumePermissions.enabled }}
+      initContainers:
+        - name: fix-permissions
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command:
+            - sh
+            - -c
+            - |
+              mkdir -p /data/{{ .Values.model.localDir }} /data/huggingface
+              chown -R {{ .Values.volumePermissions.uid }}:{{ .Values.volumePermissions.gid }} /data
+              chmod -R ug+rwX /data
+          securityContext:
+            runAsUser: 0
+            runAsNonRoot: false
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+              add:
+                - CHOWN
+                - FOWNER
+                - DAC_OVERRIDE
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: storage
+              mountPath: /data
+      {{- end }}
       containers:
         - name: download-model
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"

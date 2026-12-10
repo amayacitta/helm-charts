@@ -91,6 +91,13 @@ serviceAccount:
   annotations: {}
 
 podAnnotations: {}
+# Root initContainer that chowns /data for the downloader user. Needed when the storage
+# class ignores fsGroup (e.g. nfs-csi). Disable on OpenShift restricted SCC (root not allowed).
+volumePermissions:
+  enabled: true
+  uid: 1001
+  gid: 1001
+
 # fsGroup makes the mounted volume writable by the non-root downloader user (UID 1001).
 # On OpenShift use a GID within the namespace range, or remove fsGroup to let the SCC assign one.
 podSecurityContext:
