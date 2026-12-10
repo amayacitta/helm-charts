@@ -8,7 +8,7 @@ labels:
 image:
   repository: ghcr.io/OWNER/hf-model-downloader
   tag: "latest"
-  pullPolicy: IfNotPresent
+  pullPolicy: Always
 
 imagePullSecrets: []
 
