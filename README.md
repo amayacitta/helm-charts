@@ -13,6 +13,7 @@ Collection of helm charts
 | okd-bootstrap | OKD bootstrap ApplicationSets |
 | openshift-mcp-server | Kubernetes/OpenShift MCP server |
 | vks-mgmt-bootstrap | VKS management cluster bootstrap |
+| vllm | vllm runtime for ai models |
 
 ## Installing from OCI
 
