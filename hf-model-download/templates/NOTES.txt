@@ -1,0 +1,10 @@
+Downloading {{ .Values.model.id }} to PVC {{ if .Values.persistence.enabled }}{{ include "chart.pvcName" . }}{{ else }}(emptyDir){{ end }}.
+
+Follow progress:
+  kubectl -n {{ .Release.Namespace }} logs -f job/{{ .Release.Name }}-download
+  kubectl -n {{ .Release.Namespace }} wait --for=condition=complete job/{{ .Release.Name }}-download --timeout=2h
+
+The Job is removed {{ .Values.job.ttlSecondsAfterFinished }}s after it finishes.
+{{- if and .Values.persistence.enabled (not .Values.persistence.keepOnUninstall) (not .Values.persistence.existingClaim) }}
+The PVC is deleted by: helm uninstall {{ .Release.Name }} -n {{ .Release.Namespace }}
+{{- end }}

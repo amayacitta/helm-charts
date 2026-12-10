@@ -1,0 +1,13 @@
+{{- $ca := .Values.s3.tls.caBundle }}
+{{- if and .Values.s3.enabled $ca.cert (not $ca.existingConfigMap) (not $ca.existingSecret) }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "chart.s3CaConfigMapName" . | quote }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "chart.metadataLabels" . | nindent 4 }}
+data:
+  {{ $ca.key | default "ca.crt" }}: |
+    {{- $ca.cert | nindent 4 }}
+{{- end }}

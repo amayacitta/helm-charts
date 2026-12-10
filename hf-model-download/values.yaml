@@ -1,0 +1,106 @@
+# Default values for chart hf-model-download
+
+labels:
+  app.kubernetes.io/component: model-download
+  app.kubernetes.io/part-of: llm-platform
+
+# Downloader image, built from ./image by .github/workflows/build-hf-downloader.yaml
+image:
+  repository: ghcr.io/OWNER/hf-model-downloader
+  tag: "0.1.0"
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+# What to download
+model:
+  # Hugging Face repo id, e.g. Qwen/Qwen2.5-1.5B-Instruct
+  id: Qwen/Qwen2.5-1.5B-Instruct
+  # repo type: model | dataset | space
+  repoType: model
+  # Branch, tag or commit hash; empty = default branch
+  revision: ""
+  # Optional glob filters, e.g. ["*.safetensors", "*.json", "tokenizer*"]
+  include: []
+  exclude: []
+  # Download into /data/<localDir> as plain files; this directory is what gets uploaded to S3.
+  localDir: "model"
+  # Use the high-speed transfer backend
+  fastTransfer: true
+  # Extra env vars for the downloader (e.g. HF_ENDPOINT, HTTPS_PROXY)
+  extraEnv: []
+
+# Hugging Face access token (needed for gated/private models)
+huggingface:
+  enabled: false
+  # Pre-created Secret (the chart does not create it)
+  secretName: huggingface-token
+  secretKey: HF_TOKEN
+
+# Upload of the downloaded model to S3 (runs after the download, in the same Job)
+s3:
+  enabled: true
+  # Pre-created Secret (the chart does not create it) with keys:
+  #   S3_ENDPOINT_URL, S3_BUCKET_NAME, S3_ACCESS_KEY, S3_SECRET_KEY and optionally S3_PATH
+  secretName: s3-secret
+  # Destination prefix in the bucket; overrides S3_PATH from the Secret when set
+  path: ""
+  # Delete objects in the destination that are not in the download (aws s3 sync --delete)
+  delete: false
+  disableEc2Metadata: true
+  tls:
+    # Skip certificate verification (--no-verify-ssl). Wins over caBundle.
+    insecureSkipVerify: false
+    # Custom CA bundle, mounted at /etc/s3-ca and exposed via AWS_CA_BUNDLE.
+    # Source precedence: existingSecret, existingConfigMap, inline cert.
+    caBundle:
+      # Inline PEM; the chart creates a ConfigMap (e.g. --set-file s3.tls.caBundle.cert=ca.pem)
+      cert: ""
+      existingConfigMap: ""
+      existingSecret: ""
+      key: ca.crt
+
+# Download cache storage
+persistence:
+  # When false an emptyDir is used (data is lost with the pod)
+  enabled: true
+  # Use a pre-existing PVC instead of creating one
+  existingClaim: ""
+  # Cluster default storage class when empty
+  storageClassName: ""
+  accessModes:
+    - ReadWriteOnce
+  # Must hold the full model
+  size: 100Gi
+  # false: the PVC is deleted on helm uninstall (scratch use).
+  # true: PVC is kept so another workload can mount the downloaded model.
+  keepOnUninstall: false
+
+# Job behaviour
+job:
+  backoffLimit: 3
+  # Give up after this long (0 = no limit)
+  activeDeadlineSeconds: 0
+  # Delete the Job and its pod this long after it finishes
+  ttlSecondsAfterFinished: 300
+  restartPolicy: OnFailure
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+podAnnotations: {}
+podSecurityContext: {}
+priorityClassName: ""
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+resources:
+  requests:
+    cpu: 500m
+    memory: 1Gi
+  limits:
+    cpu: "2"
+    memory: 4Gi

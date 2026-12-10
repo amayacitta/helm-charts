@@ -1,0 +1,18 @@
+apiVersion: v2
+name: hf-model-download
+description: One-shot Job that pulls a model from Hugging Face into a PVC (download only, no serving)
+
+type: application
+version: 0.1.0
+
+# Version of the downloader image (image/ directory) this chart is tested with
+appVersion: "0.1.0"
+
+kubeVersion: ">=1.25.0-0"
+
+keywords:
+  - huggingface
+  - llm
+  - model
+  - download
+  - openshift
