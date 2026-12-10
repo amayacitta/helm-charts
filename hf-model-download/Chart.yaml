@@ -3,7 +3,7 @@ name: hf-model-download
 description: One-shot Job that pulls a model from Hugging Face into a PVC (download only, no serving)
 
 type: application
-version: 0.1.0
+version: 0.1.1
 
 # Version of the downloader image (image/ directory) this chart is tested with
 appVersion: "0.1.0"
