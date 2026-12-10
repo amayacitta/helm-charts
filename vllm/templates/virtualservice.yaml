@@ -1,0 +1,50 @@
+{{- if .Values.istio.enabled }}
+{{- $host := default .Values.route.host .Values.istio.host }}
+{{- $prefix := .Values.istio.pathPrefix }}
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: {{ default .Release.Name .Values.istio.name | quote }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "chart.metadataLabels" . | nindent 4 }}
+  {{- with .Values.istio.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with .Values.istio.gateways }}
+  gateways:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- if $host }}
+  hosts:
+    - {{ $host | quote }}
+  {{- end }}
+  http:
+    - match:
+        {{- if $prefix }}
+        - uri:
+            prefix: {{ printf "/%s/" $prefix | quote }}
+        - uri:
+            exact: {{ printf "/%s" $prefix | quote }}
+        {{- else }}
+        - uri:
+            prefix: "/"
+        {{- end }}
+      {{- if .Values.istio.removeAuthorizationHeader }}
+      headers:
+        request:
+          remove:
+            - Authorization
+      {{- end }}
+      {{- if .Values.istio.rewriteUri }}
+      rewrite:
+        uri: {{ .Values.istio.rewriteUri | quote }}
+      {{- end }}
+      route:
+        - destination:
+            host: {{ default (printf "%s.%s.svc.cluster.local" (include "chart.service-name" .) .Release.Namespace) .Values.istio.destinationHost | quote }}
+            port:
+              number: {{ include "chart.service-port" . }}
+{{- end }}

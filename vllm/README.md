@@ -1,0 +1,149 @@
+# vLLM Helm chart
+
+Deploys a vLLM OpenAI-compatible inference server (NVIDIA GPU or CPU) on Kubernetes / OpenShift.
+
+## Prerequisites
+
+- Kubernetes >= 1.25
+- For GPU use: the NVIDIA GPU Operator (the pod uses `runtimeClassName: nvidia`)
+- A StorageClass that can provision a PVC large enough to hold the model (`persistence.size`)
+- Optional: the OpenShift Route API (`route.enabled`) or Istio CRDs (`istio.enabled`)
+
+## Configuration
+
+Defaults live in `values.yaml`. Put your settings in your own file and pass it with `--values`; only include what you change.
+
+```yaml
+# my-values.yaml
+gpuModels:                 # optional: restrict to GPU product labels, see
+  - NVIDIA-A100-SXM4-80GB  #   oc get node -o yaml | grep "nvidia.com/gpu.product:"
+resources:
+  requests:
+    nvidia.com/gpu: 2
+  limits:
+    nvidia.com/gpu: 2
+image:
+  command:                 # lists are replaced, not merged, so repeat the whole command
+    - vllm
+    - serve
+    - <huggingface-model-id>
+    - --tensor-parallel-size
+    - "2"
+    - --host
+    - "0.0.0.0"
+    - --port
+    - "8000"
+```
+
+Notes:
+- `containerPort` and the `--port` argument in `image.command` must match. The probes use `containerPort` by default.
+- `image.env` is also a list. To add `VLLM_API_KEY`, repeat the default entries (`HOME`, `HF_HOME`, `XDG_CACHE_HOME`) and add the new one.
+- With a GPU or a `ReadWriteOnce` volume, the Deployment strategy defaults to `Recreate`. Override it with `deploymentStrategy`.
+
+## Secrets
+
+Inject your secrets using your preferred method (ESO, CI, etc.). There is also a lazy route using `values.secrets`; if you use it, do not commit your values file.
+
+### VLLM API key and Hugging Face token
+
+```bash
+export VLLM_API_KEY=$(openssl rand -hex 32)
+export NAMESPACE=<namespace>
+export HF_TOKEN=<your-token>
+
+kubectl create namespace $NAMESPACE
+kubectl -n $NAMESPACE create secret generic vllm-api-keys --from-literal=api-key="$VLLM_API_KEY"
+kubectl -n $NAMESPACE create secret generic huggingface-token --from-literal=HF_TOKEN="$HF_TOKEN"
+```
+
+Enable them in your values file (both are off by default):
+
+```yaml
+huggingface:
+  enabled: true            # injects HF_TOKEN into vLLM and the model download containers
+image:
+  env:
+    - name: HOME
+      value: /data
+    - name: HF_HOME
+      value: /data/huggingface
+    - name: XDG_CACHE_HOME
+      value: /data/.cache
+    - name: VLLM_API_KEY
+      valueFrom:
+        secretKeyRef:
+          name: vllm-api-keys
+          key: api-key
+```
+
+### Optional S3 secret for model download
+
+The secret name is set by `extraInit.modelDownload.secretName` (default `s3-secret`).
+`S3_PATH` is optional if you set `extraInit.s3modelpath` instead.
+
+```bash
+kubectl -n $NAMESPACE create secret generic s3-secret \
+  --from-literal=S3_ENDPOINT_URL="<endpoint-url>" \
+  --from-literal=S3_BUCKET_NAME="<bucket>" \
+  --from-literal=S3_PATH="<path/in/bucket>" \
+  --from-literal=S3_ACCESS_KEY="<access-key-id>" \
+  --from-literal=S3_SECRET_KEY="<secret-access-key>"
+```
+
+### Private image registry (optional)
+
+```bash
+oc -n $NAMESPACE create secret docker-registry registry-creds \
+  --docker-server=<registry> \
+  --docker-username=<user> \
+  --docker-password=<password>
+```
+
+Then reference it in your values file:
+
+```yaml
+imagePullSecrets:
+  - name: registry-creds
+```
+
+## Install
+
+```bash
+helm upgrade --install --namespace=$NAMESPACE <release> . --values my-values.yaml
+```
+
+The namespace must already exist, or add `--create-namespace`.
+
+### With S3 model download
+
+A Job syncs `s3://<bucket>/<path>` to `/data` and an init container in the vLLM pod waits until the sync has finished. Set the model argument in `image.command` to the local path under `/data` rather than a Hugging Face ID. The Job is scheduled onto the same node as the vLLM pod when the volume is `ReadWriteOnce`.
+
+```bash
+helm upgrade --install --namespace=$NAMESPACE <release> . \
+  --values my-values.yaml \
+  --set extraInit.modelDownload.enabled=true
+```
+
+Optionally add `--set extraInit.s3modelpath=<path/in/bucket>` to override `S3_PATH` from the secret.
+
+## Verify
+
+```bash
+oc -n $NAMESPACE get pods
+oc -n $NAMESPACE logs deploy/<release> -f
+
+# Through the Route or VirtualService host
+curl -H "Authorization: Bearer $VLLM_API_KEY" https://<host>/v1/models
+```
+
+The model may take a while to download. For a Hugging Face download, monitor it with:
+
+```bash
+while true; do
+  date '+%H:%M:%S'
+  kubectl exec -n $NAMESPACE deploy/<release> -- du -sh /data/huggingface
+  sleep 10
+done
+```
+
+For an S3 download, watch the Job instead: `kubectl -n $NAMESPACE logs job/<release>-init-vllm -f`.

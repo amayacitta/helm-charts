@@ -1,0 +1,17 @@
+vLLM release {{ .Release.Name }} installed in namespace {{ .Release.Namespace }}.
+
+Model loading can take many minutes; follow progress with:
+  kubectl -n {{ .Release.Namespace }} logs deploy/{{ include "chart.deployment-name" . }} -f
+
+{{- if .Values.route.enabled }}
+
+OpenShift Route:
+  oc -n {{ .Release.Namespace }} get route {{ default .Release.Name .Values.route.name }}
+{{- else }}
+
+Port-forward the API locally:
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "chart.service-name" . }} 8000:{{ include "chart.service-port" . }}
+{{- end }}
+
+Test:
+  curl <endpoint>/v1/models
