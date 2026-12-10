@@ -93,6 +93,10 @@ Downloader environment: all inputs are passed as env vars to image/download.sh
   value: {{ .Values.s3.delete | toString | quote }}
 - name: AWS_EC2_METADATA_DISABLED
   value: {{ .Values.s3.disableEc2Metadata | toString | quote }}
+- name: AWS_REQUEST_CHECKSUM_CALCULATION
+  value: {{ .Values.s3.requestChecksumCalculation | quote }}
+- name: AWS_RESPONSE_CHECKSUM_VALIDATION
+  value: {{ .Values.s3.responseChecksumValidation | quote }}
 {{- if include "chart.s3CaEnabled" . }}
 - name: AWS_CA_BUNDLE
   value: {{ printf "/etc/s3-ca/%s" (.Values.s3.tls.caBundle.key | default "ca.crt") | quote }}

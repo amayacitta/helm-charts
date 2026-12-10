@@ -48,6 +48,11 @@ s3:
   # Delete objects in the destination that are not in the download (aws s3 sync --delete)
   delete: false
   disableEc2Metadata: true
+  # Many S3-compatible stores (Ceph, MinIO, ...) reject the default CRC checksums of recent
+  # AWS CLI versions (x-amz-content-sha256 InvalidArgument). when_required avoids that.
+  # Use when_supported for AWS S3 proper.
+  requestChecksumCalculation: when_required
+  responseChecksumValidation: when_required
   tls:
     # Skip certificate verification (--no-verify-ssl). Wins over caBundle.
     insecureSkipVerify: false
