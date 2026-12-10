@@ -126,6 +126,27 @@ helm upgrade --install --namespace=$NAMESPACE <release> . \
 
 Optionally add `--set extraInit.s3modelpath=<path/in/bucket>` to override `S3_PATH` from the secret.
 
+#### Self-signed / private CA for S3
+
+Trust a custom CA (mounted at `/etc/s3-ca`, exposed as `AWS_CA_BUNDLE` in both the init container and the Job):
+
+```bash
+# Inline PEM (chart creates a ConfigMap)
+--set-file extraInit.modelDownload.tls.caBundle.cert=ca.pem
+
+# Or reference an existing ConfigMap / Secret
+--set extraInit.modelDownload.tls.caBundle.existingConfigMap=my-ca --set extraInit.modelDownload.tls.caBundle.key=ca.crt
+--set extraInit.modelDownload.tls.caBundle.existingSecret=my-ca
+```
+
+Or skip certificate verification entirely (insecure; takes precedence over the CA):
+
+```bash
+--set extraInit.modelDownload.tls.insecureSkipVerify=true
+```
+
+This sets `S3_CLI_ARGS=--no-verify-ssl`. If you override `waitContainer.args` or `downloadJob.args`, keep `$S3_CLI_ARGS` in your `aws` commands.
+
 ## Verify
 
 ```bash

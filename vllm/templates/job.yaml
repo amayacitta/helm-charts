@@ -46,6 +46,7 @@ spec:
       {{- include "chart.extraInitEnv" . | nindent 8 }}
       {{- end }}
       {{- include "chart.hfTokenEnv" . | nindent 8 }}
+      {{- include "chart.s3TlsEnv" . | nindent 8 }}
       securityContext:
         allowPrivilegeEscalation: false
         capabilities:
@@ -56,6 +57,7 @@ spec:
       volumeMounts:
         - name: {{ .Release.Name }}-storage
           mountPath: /data
+        {{- include "chart.s3TlsVolumeMount" . | nindent 8 }}
       resources:
         requests:
           cpu: 200m
@@ -66,4 +68,5 @@ spec:
     restartPolicy: OnFailure
     volumes:
     {{- include "chart.storageVolume" . | nindent 4 }}
+    {{- include "chart.s3TlsVolume" . | nindent 4 }}
 {{- end }}

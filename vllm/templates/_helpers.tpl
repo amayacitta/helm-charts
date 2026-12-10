@@ -176,6 +176,59 @@ runAsUser: {{ . }}
 {{- end }}
 
 {{/*
+S3 TLS helpers: custom CA bundle (AWS_CA_BUNDLE) and/or skipping certificate verification.
+Source precedence for the CA: existingSecret, existingConfigMap, inline cert (chart-created ConfigMap).
+*/}}
+{{- define "chart.s3CaEnabled" -}}
+{{- $tls := .Values.extraInit.modelDownload.tls | default dict -}}
+{{- $ca := $tls.caBundle | default dict -}}
+{{- if or $ca.cert $ca.existingConfigMap $ca.existingSecret -}}true{{- end -}}
+{{- end }}
+
+{{- define "chart.s3CaConfigMapName" -}}
+{{- printf "%s-s3-ca" .Release.Name -}}
+{{- end }}
+
+{{- define "chart.s3TlsEnv" -}}
+{{- $tls := .Values.extraInit.modelDownload.tls | default dict }}
+{{- $ca := $tls.caBundle | default dict }}
+{{- if include "chart.s3CaEnabled" . }}
+- name: AWS_CA_BUNDLE
+  value: {{ printf "/etc/s3-ca/%s" ($ca.key | default "ca.crt") | quote }}
+{{- end }}
+{{- if $tls.insecureSkipVerify }}
+- name: S3_CLI_ARGS
+  value: "--no-verify-ssl"
+{{- end }}
+{{- end }}
+
+{{- define "chart.s3TlsVolumeMount" -}}
+{{- if include "chart.s3CaEnabled" . }}
+- name: s3-ca
+  mountPath: /etc/s3-ca
+  readOnly: true
+{{- end }}
+{{- end }}
+
+{{- define "chart.s3TlsVolume" -}}
+{{- $tls := .Values.extraInit.modelDownload.tls | default dict }}
+{{- $ca := $tls.caBundle | default dict }}
+{{- if include "chart.s3CaEnabled" . }}
+- name: s3-ca
+{{- if $ca.existingSecret }}
+  secret:
+    secretName: {{ $ca.existingSecret | quote }}
+{{- else if $ca.existingConfigMap }}
+  configMap:
+    name: {{ $ca.existingConfigMap | quote }}
+{{- else }}
+  configMap:
+    name: {{ include "chart.s3CaConfigMapName" . | quote }}
+{{- end }}
+{{- end }}
+{{- end }}
+
+{{/*
 Define HF_TOKEN env var from the shared Hugging Face token Secret (when huggingface.enabled)
 */}}
 {{- define "chart.hfTokenEnv" -}}

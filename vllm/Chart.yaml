@@ -7,7 +7,7 @@ description: vLLM OpenAI-compatible inference server (CPU or NVIDIA GPU) for Kub
 type: application
 
 # Chart version (Semantic Versioning, https://semver.org/). Increment on every chart change.
-version: 0.1.0
+version: 0.1.1
 
 # Default vLLM image version this chart is tested with
 appVersion: "v0.35.0"

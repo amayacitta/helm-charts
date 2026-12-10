@@ -270,6 +270,21 @@ extraInit:
       tag: "2.6.4"
       # Image pull policy
       pullPolicy: "IfNotPresent"
+    # TLS settings for the S3 endpoint (applies to both the wait container and the download job)
+    tls:
+      # Skip certificate verification (adds --no-verify-ssl via $S3_CLI_ARGS). Wins over caBundle.
+      # If you override waitContainer/downloadJob args, keep $S3_CLI_ARGS in your aws commands.
+      insecureSkipVerify: false
+      # Custom CA bundle, mounted at /etc/s3-ca and exposed via AWS_CA_BUNDLE.
+      # Source precedence: existingSecret, existingConfigMap, inline cert.
+      caBundle:
+        # Inline PEM; the chart creates a ConfigMap (e.g. --set-file ...tls.caBundle.cert=ca.pem)
+        cert: ""
+        # Existing ConfigMap or Secret holding the CA
+        existingConfigMap: ""
+        existingSecret: ""
+        # Key (file name) of the CA within the ConfigMap/Secret
+        key: ca.crt
     # Wait container configuration (init container that waits for model to be ready)
     waitContainer:
       # Command to execute
@@ -277,7 +292,7 @@ extraInit:
       # Arguments for the wait container
       args:
         - "-eucx"
-        - "while aws --endpoint-url $S3_ENDPOINT_URL s3 sync --dryrun s3://$S3_BUCKET_NAME/$S3_PATH /data | grep -q download; do sleep 10; done"
+        - "while aws $S3_CLI_ARGS --endpoint-url $S3_ENDPOINT_URL s3 sync --dryrun s3://$S3_BUCKET_NAME/$S3_PATH /data | grep -q download; do sleep 10; done"
       # Optional environment variable overrides
       # env:
       #   - name: MODEL_ID
@@ -289,7 +304,7 @@ extraInit:
       # Arguments for the download job
       args:
         - "-eucx"
-        - "aws --endpoint-url $S3_ENDPOINT_URL s3 sync s3://$S3_BUCKET_NAME/$S3_PATH /data"
+        - "aws $S3_CLI_ARGS --endpoint-url $S3_ENDPOINT_URL s3 sync s3://$S3_BUCKET_NAME/$S3_PATH /data"
       # Environment variable overrides (optional). When set, these REPLACE the default S3 variables
       # (S3_ENDPOINT_URL, S3_BUCKET_NAME, AWS_*, S3_PATH) entirely.
       # HF_TOKEN is still appended automatically from the huggingface.* Secret when huggingface.enabled=true,

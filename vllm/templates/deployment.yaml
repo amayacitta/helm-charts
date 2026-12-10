@@ -110,6 +110,7 @@ spec:
         {{- include "chart.extraInitEnv" . | nindent 10 }}
         {{- end }}
         {{- include "chart.hfTokenEnv" . | nindent 10 }}
+        {{- include "chart.s3TlsEnv" . | nindent 10 }}
         securityContext:
           allowPrivilegeEscalation: false
           capabilities:
@@ -129,6 +130,7 @@ spec:
           mountPath: /dev/shm
         - name: {{ .Release.Name }}-storage
           mountPath: /data
+        {{- include "chart.s3TlsVolumeMount" . | nindent 8 }}
       {{- end }}
       {{- with .Values.extraInit.initContainers }}
       {{- toYaml . | nindent 6 }}
@@ -140,6 +142,9 @@ spec:
             medium: Memory
             sizeLimit: {{ .Values.shmSize }}
         {{- include "chart.storageVolume" . | nindent 8 }}
+        {{- if .Values.extraInit.modelDownload.enabled }}
+        {{- include "chart.s3TlsVolume" . | nindent 8 }}
+        {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
