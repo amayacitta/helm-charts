@@ -4,7 +4,7 @@ ENV PIP_NO_CACHE_DIR=1 \
     PYTHONUNBUFFERED=1 \
     HF_HUB_DISABLE_TELEMETRY=1
 
-RUN pip install "huggingface_hub[hf_transfer]>=0.34" awscli
+RUN pip install "huggingface_hub>=0.34" hf_xet awscli
 
 COPY download.sh /usr/local/bin/download.sh
 RUN chmod 0755 /usr/local/bin/download.sh

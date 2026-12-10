@@ -55,7 +55,7 @@ Downloader environment: all inputs are passed as env vars to image/download.sh
 - name: LOCAL_DIR
   value: {{ printf "/data/%s" (trimPrefix "/" .) | quote }}
 {{- end }}
-- name: HF_HUB_ENABLE_HF_TRANSFER
+- name: HF_XET_HIGH_PERFORMANCE
   value: {{ ternary "1" "0" .Values.model.fastTransfer | quote }}
 - name: HOME
   value: /data
