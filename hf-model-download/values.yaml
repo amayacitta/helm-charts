@@ -7,7 +7,7 @@ labels:
 # Downloader image, built from ./image by .github/workflows/build-hf-downloader.yaml
 image:
   repository: ghcr.io/OWNER/hf-model-downloader
-  tag: "0.1.0"
+  tag: "latest"
   pullPolicy: IfNotPresent
 
 imagePullSecrets: []
@@ -91,7 +91,11 @@ serviceAccount:
   annotations: {}
 
 podAnnotations: {}
-podSecurityContext: {}
+# fsGroup makes the mounted volume writable by the non-root downloader user (UID 1001).
+# On OpenShift use a GID within the namespace range, or remove fsGroup to let the SCC assign one.
+podSecurityContext:
+  runAsNonRoot: true
+  fsGroup: 1001
 priorityClassName: ""
 nodeSelector: {}
 tolerations: []
