@@ -45,6 +45,8 @@ s3:
   secretName: s3-secret
   # Destination prefix in the bucket; overrides S3_PATH from the Secret when set
   path: ""
+  # Upload to <path>/<model.id> (e.g. models/Qwen/Qwen3-0.6B/) so several models can share a bucket/prefix
+  appendModelId: true
   # Delete objects in the destination that are not in the download (aws s3 sync --delete)
   delete: false
   disableEc2Metadata: true

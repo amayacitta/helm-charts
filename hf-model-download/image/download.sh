@@ -61,7 +61,12 @@ du -sh "${LOCAL_DIR:-/data}" 2>/dev/null || true
 if [ -n "${S3_BUCKET_NAME:-}" ]; then
   : "${LOCAL_DIR:?LOCAL_DIR must be set to upload to S3}"
   : "${S3_ENDPOINT_URL:?S3_ENDPOINT_URL must be set}"
-  dest="s3://${S3_BUCKET_NAME}/${S3_PATH:-}"
+  dest_path="${S3_PATH:-}"
+  dest_path="${dest_path#/}"; dest_path="${dest_path%/}"
+  if [ "${S3_APPEND_MODEL_ID:-true}" = "true" ]; then
+    dest_path="${dest_path:+$dest_path/}${MODEL_ID}"
+  fi
+  dest="s3://${S3_BUCKET_NAME}/${dest_path}"
   extra=""
   [ "${S3_DELETE:-false}" = "true" ] && extra="--delete"
   echo "Uploading $LOCAL_DIR to $dest"

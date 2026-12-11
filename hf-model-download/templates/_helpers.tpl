@@ -91,6 +91,8 @@ Downloader environment: all inputs are passed as env vars to image/download.sh
 {{- end }}
 - name: S3_DELETE
   value: {{ .Values.s3.delete | toString | quote }}
+- name: S3_APPEND_MODEL_ID
+  value: {{ .Values.s3.appendModelId | toString | quote }}
 - name: AWS_EC2_METADATA_DISABLED
   value: {{ .Values.s3.disableEc2Metadata | toString | quote }}
 - name: AWS_REQUEST_CHECKSUM_CALCULATION
