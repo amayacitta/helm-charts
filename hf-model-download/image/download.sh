@@ -40,10 +40,18 @@ progress() {
   while true; do
     sleep "${PROGRESS_INTERVAL:-30}"
     kb=$(du -sk "${LOCAL_DIR:-/data}" 2>/dev/null | cut -f1)
-    awk -v kb="${kb:-0}" -v t="$total_gb" 'BEGIN {
+    awk -v kb="${kb:-0}" -v t="$total_gb" -v color="${PROGRESS_COLOR:-true}" 'BEGIN {
       g = kb / 1024 / 1024
-      if (t + 0 > 0) printf "Progress: %.2f / %.2f GB (%.1f%%)\n", g, t, g / t * 100
-      else printf "Progress: %.2f GB downloaded\n", g
+      if (t + 0 <= 0) { printf "Progress: %.2f GB downloaded\n", g; exit }
+      pct = g / t * 100; if (pct > 100) pct = 100
+      w = 30; filled = int(pct / 100 * w + 0.5)
+      bar = ""; for (i = 0; i < w; i++) bar = bar (i < filled ? "█" : "░")
+      on = off = ""
+      if (color == "true") {
+        off = "\033[0m"
+        on = pct < 34 ? "\033[31m" : (pct < 67 ? "\033[33m" : "\033[32m")
+      }
+      printf "%s[%s]%s %5.1f%%  %.2f / %.2f GB\n", on, bar, off, pct, (g > t ? t : g), t
     }'
   done
 }
