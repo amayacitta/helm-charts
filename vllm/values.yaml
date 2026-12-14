@@ -68,10 +68,13 @@ image:
     - vllm
     - serve
 
-    # model from for example hugging face
-    - Qwen/Qwen2.5-1.5B-Instruct
+    # Model location. /data is the model volume (PVC), which is where extraInit.modelDownload
+    # (S3) syncs the model, so keep /data when using S3 or a pre-populated volume.
+    # To pull from Hugging Face instead, use a model ID here, e.g. Qwen/Qwen2.5-1.5B-Instruct
+    # (downloaded into HF_HOME under /data/huggingface at startup).
+    - /data
 
-    # model name exposed by the API
+    # model name exposed by the API (set it to match your model)
     - --served-model-name
     - qwen2.5-1.5b-instruct
 
@@ -257,7 +260,8 @@ persistence:
 extraInit:
   # Model download functionality (optional)
   modelDownload:
-    # Enable model download job and wait container
+    # Enable model download job and wait container. The contents of the S3 path are synced
+    # directly into /data, so image.command must serve /data (the default).
     enabled: false
     # Secret (created via .Values.secrets or externally) holding S3_ENDPOINT_URL, S3_BUCKET_NAME,
     # S3_ACCESS_KEY, S3_SECRET_KEY and optionally S3_PATH
@@ -326,7 +330,9 @@ extraInit:
   #     securityContext:
   #       runAsUser: 1000
 
-  # Path of the model on the s3 which hosts model weights and config files
+  # Path of the model on the s3 which hosts model weights and config files. Point it at the one
+  # model folder with a trailing slash (e.g. models/Qwen/Qwen3-Coder-Next/), otherwise every
+  # model under the prefix is downloaded. Overrides S3_PATH from the secret.
   s3modelpath: ""
   # Disable AWS EC2 metadata service
   awsEc2MetadataDisabled: true

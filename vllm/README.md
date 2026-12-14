@@ -26,7 +26,7 @@ image:
   command:                 # lists are replaced, not merged, so repeat the whole command
     - vllm
     - serve
-    - <huggingface-model-id>
+    - /data                # model path, see "Model source" below
     - --tensor-parallel-size
     - "2"
     - --host
@@ -34,6 +34,16 @@ image:
     - --port
     - "8000"
 ```
+
+### Model source
+
+The model volume is mounted at `/data`, and the default `image.command` serves `/data`. Make sure it contains a model:
+
+- **S3 (recommended):** enable `extraInit.modelDownload` (see below). The contents of the S3 path are synced directly into `/data`, so keep `/data` in the command.
+- **Pre-populated volume:** put the model files at the root of the PVC (`persistence.existingClaim`) and keep `/data`.
+- **Hugging Face:** replace `/data` in `image.command` with a model ID such as `Qwen/Qwen2.5-1.5B-Instruct`. vLLM downloads it into `HF_HOME` (`/data/huggingface`) at startup; set `huggingface.enabled` for gated models.
+
+With `/data` and no model in it, vLLM fails at startup.
 
 Notes:
 - `containerPort` and the `--port` argument in `image.command` must match. The probes use `containerPort` by default.
@@ -116,7 +126,7 @@ The namespace must already exist, or add `--create-namespace`.
 
 ### With S3 model download
 
-A Job syncs `s3://<bucket>/<path>` to `/data` and an init container in the vLLM pod waits until the sync has finished. Set the model argument in `image.command` to the local path under `/data` rather than a Hugging Face ID. The Job is scheduled onto the same node as the vLLM pod when the volume is `ReadWriteOnce`.
+A Job syncs the contents of `s3://<bucket>/<path>` into `/data` and an init container in the vLLM pod waits until the sync has finished. The default `image.command` already serves `/data`; do not change it to a Hugging Face ID. Use a path pointing at the single model folder with a trailing slash, otherwise everything under the prefix is downloaded. The Job is scheduled onto the same node as the vLLM pod when the volume is `ReadWriteOnce`.
 
 ```bash
 helm upgrade --install --namespace=$NAMESPACE <release> . \
@@ -124,7 +134,7 @@ helm upgrade --install --namespace=$NAMESPACE <release> . \
   --set extraInit.modelDownload.enabled=true
 ```
 
-Optionally add `--set extraInit.s3modelpath=<path/in/bucket>` to override `S3_PATH` from the secret.
+Optionally add `--set extraInit.s3modelpath=<path/in/bucket/>` (for example `models/Qwen/Qwen3-Coder-Next/`) to override `S3_PATH` from the secret.
 
 #### Self-signed / private CA for S3
 
