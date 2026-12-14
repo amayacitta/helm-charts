@@ -145,7 +145,7 @@ Or skip certificate verification entirely (insecure; takes precedence over the C
 --set extraInit.modelDownload.tls.insecureSkipVerify=true
 ```
 
-This sets `S3_CLI_ARGS=--no-verify-ssl`. If you override `waitContainer.args` or `downloadJob.args`, keep `$S3_CLI_ARGS` in your `aws` commands.
+This sets `S3_CLI_ARGS=--no-verify-ssl`. If you override `waitContainer.args` or `downloadJob.args`, keep `${S3_CLI_ARGS:-}` in your `aws` commands.
 
 ## Verify
 
