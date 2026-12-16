@@ -34,6 +34,13 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | 
 {{/*
 Downloader environment: all inputs are passed as env vars to image/download.sh
 */}}
+{{/*
+Model directory relative to /data; defaults to model.id.
+*/}}
+{{- define "chart.localDir" -}}
+{{- trimPrefix "/" (default .Values.model.id .Values.model.localDir) -}}
+{{- end }}
+
 {{- define "chart.env" -}}
 - name: MODEL_ID
   value: {{ required "Value 'model.id' must be defined !" .Values.model.id | quote }}
@@ -51,16 +58,14 @@ Downloader environment: all inputs are passed as env vars to image/download.sh
 - name: EXCLUDE
   value: {{ join "," . | quote }}
 {{- end }}
-{{- with .Values.model.localDir }}
 - name: LOCAL_DIR
-  value: {{ printf "/data/%s" (trimPrefix "/" .) | quote }}
-{{- end }}
+  value: {{ printf "/data/%s" (include "chart.localDir" .) | quote }}
 - name: HF_XET_HIGH_PERFORMANCE
   value: {{ ternary "1" "0" .Values.model.fastTransfer | quote }}
 - name: HOME
-  value: /data
+  value: /data/.cache
 - name: HF_HOME
-  value: /data/huggingface
+  value: /data
 - name: XDG_CACHE_HOME
   value: /data/.cache
 {{- if .Values.huggingface.enabled }}
@@ -72,7 +77,11 @@ Downloader environment: all inputs are passed as env vars to image/download.sh
 {{- end }}
 {{- if .Values.s3.enabled }}
 {{- $secret := required "Value 's3.secretName' must be defined !" .Values.s3.secretName }}
-{{- range $var, $key := dict "S3_ENDPOINT_URL" "S3_ENDPOINT_URL" "S3_BUCKET_NAME" "S3_BUCKET_NAME" "AWS_ACCESS_KEY_ID" "S3_ACCESS_KEY" "AWS_SECRET_ACCESS_KEY" "S3_SECRET_KEY" }}
+- name: S3_ENDPOINT_URL
+  value: {{ required "Value 's3.endpointUrl' must be defined !" .Values.s3.endpointUrl | quote }}
+- name: S3_BUCKET_NAME
+  value: {{ required "Value 's3.bucketName' must be defined !" .Values.s3.bucketName | quote }}
+{{- range $var, $key := dict "AWS_ACCESS_KEY_ID" "S3_ACCESS_KEY" "AWS_SECRET_ACCESS_KEY" "S3_SECRET_KEY" }}
 - name: {{ $var }}
   valueFrom:
     secretKeyRef:
@@ -80,15 +89,7 @@ Downloader environment: all inputs are passed as env vars to image/download.sh
       key: {{ $key }}
 {{- end }}
 - name: S3_PATH
-{{- if .Values.s3.path }}
   value: {{ .Values.s3.path | quote }}
-{{- else }}
-  valueFrom:
-    secretKeyRef:
-      name: {{ $secret | quote }}
-      key: S3_PATH
-      optional: true
-{{- end }}
 - name: S3_DELETE
   value: {{ .Values.s3.delete | toString | quote }}
 - name: S3_APPEND_MODEL_ID

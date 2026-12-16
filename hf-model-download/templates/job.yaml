@@ -57,7 +57,7 @@ spec:
             - sh
             - -c
             - |
-              mkdir -p /data/{{ .Values.model.localDir }} /data/huggingface
+              mkdir -p /data/{{ include "chart.localDir" . }}
               chown -R {{ .Values.volumePermissions.uid }}:{{ .Values.volumePermissions.gid }} /data
               chmod -R ug+rwX /data
           securityContext:

@@ -4,21 +4,20 @@ One-shot Job: downloads a model from Hugging Face to a PVC, then uploads it to S
 
 ## How it works
 
-1. An optional root **init container** (`fix-permissions`) creates `/data/<localDir>` and `/data/huggingface` and chowns `/data` to the downloader user (UID/GID 1001).
+1. An optional root **init container** (`fix-permissions`) creates `/data/<localDir>` (default `model.id`) and chowns `/data` to the downloader user (UID/GID 1001).
 2. `hf download` writes the model to `/data/<localDir>` on the PVC. The log shows the expected size and a coloured progress bar.
 3. When the download succeeds and S3 is enabled, `aws s3 sync` uploads the model to the bucket. Nothing streams straight to S3, so the PVC must hold the whole model.
 
 ## Secrets (create before install)
 
+Only credentials live in Secrets. The S3 endpoint, bucket and path are chart values (`s3.endpointUrl`, `s3.bucketName`, `s3.path`).
+
 ```bash
 kubectl -n <ns> create secret generic huggingface-token --from-literal=HF_TOKEN=hf_xxx
 
 kubectl -n <ns> create secret generic s3-secret \
-  --from-literal=S3_ENDPOINT_URL=https://s3.example.com \
-  --from-literal=S3_BUCKET_NAME=models \
   --from-literal=S3_ACCESS_KEY=... \
-  --from-literal=S3_SECRET_KEY=... \
-  --from-literal=S3_PATH=models   # optional, or use --set s3.path=
+  --from-literal=S3_SECRET_KEY=...
 ```
 
 ## Install
@@ -26,8 +25,10 @@ kubectl -n <ns> create secret generic s3-secret \
 ```bash
 helm install hf-model-download . \
   --set image.repository=ghcr.io/<owner>/hf-model-downloader \
-  --set model.id=Qwen/Qwen3-0.6B \
+  --set model.id=Qwen/Qwen2.5-1.5B-Instruct \
   --set huggingface.enabled=true \
+  --set s3.endpointUrl=https://s3.example.com \
+  --set s3.bucketName=pcai-model-cache \
   --set persistence.size=20Gi
 helm uninstall hf-model-download   # removes the PVC
 ```
@@ -37,10 +38,27 @@ A Job's pod template is immutable: after `helm upgrade`, delete the old Job (`ku
 
 ## S3 upload
 
-- **Layout:** files land in `s3://<bucket>/<S3_PATH>/<model.id>/`, e.g. `models/Qwen/Qwen3-0.6B/`, so several models can share a prefix (and `s3.delete` only affects that model). Set `s3.appendModelId=false` for the flat `<S3_PATH>/` layout.
+- **Layout:** files land in `s3://<bucket>/<s3.path>/<model.id>/`, e.g. `models/Qwen/Qwen2.5-1.5B-Instruct/`, so several models can share a prefix (and `s3.delete` only affects that model). Set `s3.appendModelId=false` for the flat `<s3.path>/` layout.
 - **TLS:** private CA with `--set-file s3.tls.caBundle.cert=ca.pem` (or `existingConfigMap` / `existingSecret`); `s3.tls.insecureSkipVerify=true` skips verification.
 - **S3-compatible stores:** `s3.requestChecksumCalculation` and `s3.responseChecksumValidation` default to `when_required`, which avoids `x-amz-content-sha256 must be UNSIGNED-PAYLOAD...` errors on Ceph/MinIO-style endpoints. Use `when_supported` for AWS S3.
 - `s3.enabled=false` for download only.
+
+## Using with the `vllm` chart
+
+Both charts use the same layout, `/data/<vendor>/<model>` on disk and `<s3.path>/<vendor>/<model>/` in the bucket. After uploading `Qwen/Qwen2.5-1.5B-Instruct` with `s3.path=models`, configure `vllm` with:
+
+```yaml
+extraInit:
+  s3modelpath: models/Qwen/Qwen2.5-1.5B-Instruct/
+  modelDownload:
+    enabled: true
+    endpointUrl: https://s3.example.com
+    bucketName: pcai-model-cache
+image:
+  command: [vllm, serve, Qwen/Qwen2.5-1.5B-Instruct]   # plus your other args
+```
+
+Using the model's own folder in `s3modelpath` avoids syncing every model under the prefix.
 
 ## Permissions
 

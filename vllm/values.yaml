@@ -36,9 +36,9 @@ gpuModels: []
 image:
   env:
     - name: "HOME"
-      value: "/data"
+      value: "/data/.cache"
     - name: "HF_HOME"
-      value: "/data/huggingface"
+      value: "/data"
     - name: "XDG_CACHE_HOME"
       value: "/data/.cache"
     # Reserve CPU cores for the vLLM runtime on CPU-only nodes
@@ -68,11 +68,10 @@ image:
     - vllm
     - serve
 
-    # Model location. /data is the model volume (PVC), which is where extraInit.modelDownload
-    # (S3) syncs the model, so keep /data when using S3 or a pre-populated volume.
-    # To pull from Hugging Face instead, use a model ID here, e.g. Qwen/Qwen2.5-1.5B-Instruct
-    # (downloaded into HF_HOME under /data/huggingface at startup).
-    - /data
+    # Hugging Face model ID. The container runs in /data (the model volume), so if
+    # /data/<model ID> exists (synced from S3 or pre-populated) vLLM serves it from there;
+    # otherwise vLLM downloads the ID from Hugging Face into HF_HOME (/data).
+    - Qwen/Qwen2.5-1.5B-Instruct
 
     # model name exposed by the API (set it to match your model)
     - --served-model-name
@@ -220,9 +219,6 @@ secrets: []
   #     HF_TOKEN: "token-here"
   # - name: s3-secret
   #   data:
-  #     S3_ENDPOINT_URL: "your-endpoint-url"
-  #     S3_BUCKET_NAME: "your-bucket-name"
-  #     S3_PATH: "your-path"
   #     S3_ACCESS_KEY: "your-access-key-id"
   #     S3_SECRET_KEY: "your-secret-access-key"
 
@@ -261,11 +257,15 @@ extraInit:
   # Model download functionality (optional)
   modelDownload:
     # Enable model download job and wait container. The contents of the S3 path are synced
-    # directly into /data, so image.command must serve /data (the default).
+    # into /data/Qwen/Qwen2.5-1.5B-Instruct, i.e. /data/<model ID> (the model ID in image.command).
     enabled: false
-    # Secret (created via .Values.secrets or externally) holding S3_ENDPOINT_URL, S3_BUCKET_NAME,
-    # S3_ACCESS_KEY, S3_SECRET_KEY and optionally S3_PATH
+    # Secret (created via .Values.secrets or externally) holding
+    # S3_ACCESS_KEY and S3_SECRET_KEY
     secretName: s3-secret
+    # S3 endpoint URL, e.g. https://s3.example.com
+    endpointUrl: ""
+    # Bucket name
+    bucketName: ""
     # Image configuration for model download operations
     image:
       # Image repository
@@ -296,7 +296,7 @@ extraInit:
       # Arguments for the wait container
       args:
         - "-eucx"
-        - "while aws ${S3_CLI_ARGS:-} --endpoint-url $S3_ENDPOINT_URL s3 sync --dryrun s3://$S3_BUCKET_NAME/$S3_PATH /data | grep -q download; do sleep 10; done"
+        - "while aws ${S3_CLI_ARGS:-} --endpoint-url $S3_ENDPOINT_URL s3 sync --dryrun s3://$S3_BUCKET_NAME/$S3_PATH /data/Qwen/Qwen2.5-1.5B-Instruct | grep -q download; do sleep 10; done"
       # Optional environment variable overrides
       # env:
       #   - name: MODEL_ID
@@ -308,7 +308,7 @@ extraInit:
       # Arguments for the download job
       args:
         - "-eucx"
-        - "aws ${S3_CLI_ARGS:-} --endpoint-url $S3_ENDPOINT_URL s3 sync s3://$S3_BUCKET_NAME/$S3_PATH /data"
+        - "aws ${S3_CLI_ARGS:-} --endpoint-url $S3_ENDPOINT_URL s3 sync s3://$S3_BUCKET_NAME/$S3_PATH /data/Qwen/Qwen2.5-1.5B-Instruct"
       # Environment variable overrides (optional). When set, these REPLACE the default S3 variables
       # (S3_ENDPOINT_URL, S3_BUCKET_NAME, AWS_*, S3_PATH) entirely.
       # HF_TOKEN is still appended automatically from the huggingface.* Secret when huggingface.enabled=true,
@@ -316,6 +316,11 @@ extraInit:
       # env:
       #   - name: MODEL_ID
       #     value: "meta-llama/Llama-2-7b"
+
+  # Path of the model in the bucket (hf-model-download uploads to <s3.path>/<model.id>/). Point it at the one
+  # model folder with a trailing slash (e.g. models/Qwen/Qwen2.5-1.5B-Instruct/), otherwise every
+  # model under the prefix is downloaded. Exposed to the containers as S3_PATH.
+  s3modelpath: "models/Qwen/Qwen2.5-1.5B-Instruct/"
 
   # Custom init containers (appended after wait-download-model if modelDownload is enabled)
   initContainers: []
@@ -330,10 +335,6 @@ extraInit:
   #     securityContext:
   #       runAsUser: 1000
 
-  # Path of the model on the s3 which hosts model weights and config files. Point it at the one
-  # model folder with a trailing slash (e.g. models/Qwen/Qwen3-Coder-Next/), otherwise every
-  # model under the prefix is downloaded. Overrides S3_PATH from the secret.
-  s3modelpath: ""
   # Disable AWS EC2 metadata service
   awsEc2MetadataDisabled: true
 

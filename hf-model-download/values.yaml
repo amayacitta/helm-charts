@@ -24,7 +24,8 @@ model:
   include: []
   exclude: []
   # Download into /data/<localDir> as plain files; this directory is what gets uploaded to S3.
-  localDir: "model"
+  # Defaults to model.id, which matches the vllm chart's /data/<vendor>/<model> layout.
+  localDir: ""
   # Use the high-speed transfer backend
   fastTransfer: true
   # Extra env vars for the downloader (e.g. HF_ENDPOINT, HTTPS_PROXY)
@@ -40,12 +41,16 @@ huggingface:
 # Upload of the downloaded model to S3 (runs after the download, in the same Job)
 s3:
   enabled: true
-  # Pre-created Secret (the chart does not create it) with keys:
-  #   S3_ENDPOINT_URL, S3_BUCKET_NAME, S3_ACCESS_KEY, S3_SECRET_KEY and optionally S3_PATH
+  # S3 endpoint URL, e.g. https://s3.example.com
+  endpointUrl: ""
+  # Bucket name
+  bucketName: ""
+  # Pre-created Secret (the chart does not create it) with keys S3_ACCESS_KEY and S3_SECRET_KEY
   secretName: s3-secret
-  # Destination prefix in the bucket; overrides S3_PATH from the Secret when set
-  path: ""
-  # Upload to <path>/<model.id> (e.g. models/Qwen/Qwen3-0.6B/) so several models can share a bucket/prefix
+  # Destination prefix in the bucket (parent of <model.id>). The vllm chart's
+  # extraInit.s3modelpath must be <path>/<model.id>/ (e.g. models/Qwen/Qwen2.5-1.5B-Instruct/)
+  path: "models"
+  # Upload to <path>/<model.id> (e.g. models/Qwen/Qwen2.5-1.5B-Instruct/) so several models can share a bucket/prefix
   appendModelId: true
   # Delete objects in the destination that are not in the download (aws s3 sync --delete)
   delete: false

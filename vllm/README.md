@@ -26,7 +26,7 @@ image:
   command:                 # lists are replaced, not merged, so repeat the whole command
     - vllm
     - serve
-    - /data                # model path, see "Model source" below
+    - Qwen/Qwen2.5-1.5B-Instruct                # model ID, see "Model source" below
     - --tensor-parallel-size
     - "2"
     - --host
@@ -37,13 +37,13 @@ image:
 
 ### Model source
 
-The model volume is mounted at `/data`, and the default `image.command` serves `/data`. Make sure it contains a model:
+The model volume is mounted at `/data`, which is also the container's working directory. `image.command` takes a Hugging Face model ID (default `Qwen/Qwen2.5-1.5B-Instruct`) for every source. If the folder `/data/<model ID>` exists, vLLM serves it from there; otherwise it downloads the ID from Hugging Face into `HF_HOME` (`/data`):
 
-- **S3 (recommended):** enable `extraInit.modelDownload` (see below). The contents of the S3 path are synced directly into `/data`, so keep `/data` in the command.
-- **Pre-populated volume:** put the model files at the root of the PVC (`persistence.existingClaim`) and keep `/data`.
-- **Hugging Face:** replace `/data` in `image.command` with a model ID such as `Qwen/Qwen2.5-1.5B-Instruct`. vLLM downloads it into `HF_HOME` (`/data/huggingface`) at startup; set `huggingface.enabled` for gated models.
+- **S3 (recommended):** enable `extraInit.modelDownload` (see below). The S3 path is synced into `/data/<model ID>`.
+- **Pre-populated volume:** put the model files in `/data/<model ID>` on the PVC (`persistence.existingClaim`).
+- **Hugging Face:** do nothing extra; set `huggingface.enabled` for gated models.
 
-With `/data` and no model in it, vLLM fails at startup.
+The S3 sync and `image.command` must use the same model ID, otherwise vLLM downloads from Hugging Face instead.
 
 Notes:
 - `containerPort` and the `--port` argument in `image.command` must match. The probes use `containerPort` by default.
@@ -74,9 +74,9 @@ huggingface:
 image:
   env:
     - name: HOME
-      value: /data
+      value: /data/.cache
     - name: HF_HOME
-      value: /data/huggingface
+      value: /data
     - name: XDG_CACHE_HOME
       value: /data/.cache
     - name: VLLM_API_KEY
@@ -89,13 +89,10 @@ image:
 ### Optional S3 secret for model download
 
 The secret name is set by `extraInit.modelDownload.secretName` (default `s3-secret`).
-`S3_PATH` is optional if you set `extraInit.s3modelpath` instead.
+The secret holds only the credentials. Set the endpoint, bucket and path with `extraInit.modelDownload.endpointUrl`, `extraInit.modelDownload.bucketName` and `extraInit.s3modelpath`.
 
 ```bash
 kubectl -n $NAMESPACE create secret generic s3-secret \
-  --from-literal=S3_ENDPOINT_URL="<endpoint-url>" \
-  --from-literal=S3_BUCKET_NAME="<bucket>" \
-  --from-literal=S3_PATH="<path/in/bucket>" \
   --from-literal=S3_ACCESS_KEY="<access-key-id>" \
   --from-literal=S3_SECRET_KEY="<secret-access-key>"
 ```
@@ -126,7 +123,7 @@ The namespace must already exist, or add `--create-namespace`.
 
 ### With S3 model download
 
-A Job syncs the contents of `s3://<bucket>/<path>` into `/data` and an init container in the vLLM pod waits until the sync has finished. The default `image.command` already serves `/data`; do not change it to a Hugging Face ID. Use a path pointing at the single model folder with a trailing slash, otherwise everything under the prefix is downloaded. The Job is scheduled onto the same node as the vLLM pod when the volume is `ReadWriteOnce`.
+A Job syncs the contents of `s3://<bucket>/<path>` into `/data/<model ID>` (for the default, `/data/Qwen/Qwen2.5-1.5B-Instruct`) and an init container in the vLLM pod waits until the sync has finished. The default `image.command` model ID resolves to that folder. Use a path pointing at the single model folder with a trailing slash, otherwise everything under the prefix is downloaded. The Job is scheduled onto the same node as the vLLM pod when the volume is `ReadWriteOnce`.
 
 ```bash
 helm upgrade --install --namespace=$NAMESPACE <release> . \
@@ -134,7 +131,7 @@ helm upgrade --install --namespace=$NAMESPACE <release> . \
   --set extraInit.modelDownload.enabled=true
 ```
 
-Optionally add `--set extraInit.s3modelpath=<path/in/bucket/>` (for example `models/Qwen/Qwen3-Coder-Next/`) to override `S3_PATH` from the secret.
+Set `extraInit.s3modelpath=<path/in/bucket/>` (default `models/Qwen/Qwen2.5-1.5B-Instruct/`) to choose the model folder in the bucket. It is the downloader chart's `<s3.path>/<model.id>/` (see the `hf-model-download` chart, which uploads in this layout).
 
 #### Self-signed / private CA for S3
 
@@ -172,7 +169,7 @@ The model may take a while to download. For a Hugging Face download, monitor it 
 ```bash
 while true; do
   date '+%H:%M:%S'
-  kubectl exec -n $NAMESPACE deploy/<release> -- du -sh /data/huggingface
+  kubectl exec -n $NAMESPACE deploy/<release> -- du -sh /data
   sleep 10
 done
 ```

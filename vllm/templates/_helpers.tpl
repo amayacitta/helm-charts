@@ -141,15 +141,9 @@ runAsUser: {{ . }}
 {{- define "chart.extraInitEnv" -}}
 {{- $secret := required "Value 'extraInit.modelDownload.secretName' must be defined !" .Values.extraInit.modelDownload.secretName }}
 - name: S3_ENDPOINT_URL
-  valueFrom:
-    secretKeyRef:
-      name: {{ $secret | quote }}
-      key: S3_ENDPOINT_URL
+  value: {{ required "Value 'extraInit.modelDownload.endpointUrl' must be defined !" .Values.extraInit.modelDownload.endpointUrl | quote }}
 - name: S3_BUCKET_NAME
-  valueFrom:
-    secretKeyRef:
-      name: {{ $secret | quote }}
-      key: S3_BUCKET_NAME
+  value: {{ required "Value 'extraInit.modelDownload.bucketName' must be defined !" .Values.extraInit.modelDownload.bucketName | quote }}
 - name: AWS_ACCESS_KEY_ID
   valueFrom:
     secretKeyRef:
@@ -161,14 +155,7 @@ runAsUser: {{ . }}
       name: {{ $secret | quote }}
       key: S3_SECRET_KEY
 - name: S3_PATH
-{{- if .Values.extraInit.s3modelpath }}
-  value: {{ .Values.extraInit.s3modelpath | quote }}
-{{- else }}
-  valueFrom:
-    secretKeyRef:
-      name: {{ $secret | quote }}
-      key: S3_PATH
-{{- end }}
+  value: {{ required "Value 'extraInit.s3modelpath' must be defined !" .Values.extraInit.s3modelpath | quote }}
 {{- if hasKey .Values.extraInit "awsEc2MetadataDisabled" }}
 - name: AWS_EC2_METADATA_DISABLED
   value: {{ .Values.extraInit.awsEc2MetadataDisabled | toString | quote }}
