@@ -78,9 +78,49 @@ if [ -n "${S3_BUCKET_NAME:-}" ]; then
   extra=""
   [ "${S3_DELETE:-false}" = "true" ] && extra="--delete"
   echo "Uploading $LOCAL_DIR to $dest"
+
+  # Total upload size in GB (excludes .cache, matching the sync)
+  up_total_gb=$(find "$LOCAL_DIR" -path "$LOCAL_DIR/.cache" -prune -o -type f -exec wc -c {} + 2>/dev/null \
+    | awk '$2 != "total" { s += $1 } END { printf "%.2f", s / 1024^3 }' || true)
+  [ -n "$up_total_gb" ] && echo "Expected upload size: ${up_total_gb} GB"
+
+  # Log upload progress based on files the sync has finished ("upload:" lines)
+  up_log=$(mktemp)
+  upload_progress() {
+    while true; do
+      sleep "${PROGRESS_INTERVAL:-30}"
+      bytes=$(sed -n 's/^upload: \(.*\) to s3:\/\/.*/\1/p' "$up_log" \
+        | while IFS= read -r f; do wc -c < "$f" 2>/dev/null || echo 0; done \
+        | awk '{ s += $1 } END { print s + 0 }')
+      awk -v b="${bytes:-0}" -v t="$up_total_gb" -v color="${PROGRESS_COLOR:-true}" 'BEGIN {
+        g = b / 1024^3
+        if (t + 0 <= 0) { printf "Upload progress: %.2f GB uploaded\n", g; exit }
+        pct = g / t * 100; if (pct > 100) pct = 100
+        w = 30; filled = int(pct / 100 * w + 0.5)
+        bar = ""; for (i = 0; i < w; i++) bar = bar (i < filled ? "█" : "░")
+        on = off = ""
+        if (color == "true") {
+          off = "\033[0m"
+          on = pct < 34 ? "\033[31m" : (pct < 67 ? "\033[33m" : "\033[32m")
+        }
+        printf "Upload %s[%s]%s %5.1f%%  %.2f / %.2f GB\n", on, bar, off, pct, (g > t ? t : g), t
+      }'
+    done
+  }
+  upload_progress &
+  up_pid=$!
+
   # S3_CLI_ARGS is intentionally unquoted (may hold --no-verify-ssl)
   # shellcheck disable=SC2086
   aws ${S3_CLI_ARGS:-} --endpoint-url "$S3_ENDPOINT_URL" s3 sync "$LOCAL_DIR" "$dest" \
-    --exclude ".cache/*" $extra
+    --exclude ".cache/*" --no-progress $extra >"$up_log" 2>&1 &
+  aws_pid=$!
+  tail -f "$up_log" &
+  tail_pid=$!
+  if wait "$aws_pid"; then up_rc=0; else up_rc=$?; fi
+  sleep 1
+  kill "$up_pid" "$tail_pid" 2>/dev/null || true
+  rm -f "$up_log"
+  [ "$up_rc" -eq 0 ] || { echo "Upload failed (exit $up_rc)"; exit "$up_rc"; }
   echo "Upload complete"
 fi
