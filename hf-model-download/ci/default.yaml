@@ -1,2 +1,3 @@
 s3:
   endpointUrl: "https://fake.com"
+  bucketName: "ai-model-cache"
