@@ -28,7 +28,7 @@ helm install hf-model-download . \
   --set model.id=Qwen/Qwen2.5-1.5B-Instruct \
   --set huggingface.enabled=true \
   --set s3.endpointUrl=https://s3.example.com \
-  --set s3.bucketName=pcai-model-cache \
+  --set s3.bucketName=ai-model-cache \
   --set persistence.size=20Gi
 helm uninstall hf-model-download   # removes the PVC
 ```
@@ -53,7 +53,7 @@ extraInit:
   modelDownload:
     enabled: true
     endpointUrl: https://s3.example.com
-    bucketName: pcai-model-cache
+    bucketName: ai-model-cache
 image:
   command: [vllm, serve, Qwen/Qwen2.5-1.5B-Instruct]   # plus your other args
 ```
