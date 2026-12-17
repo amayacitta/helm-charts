@@ -1,0 +1,27 @@
+{{- if .Values.certManager.enabled }}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ include "docs-mcp.fullname" . }}
+  labels: {{- include "docs-mcp.labels" . | nindent 4 }}
+  {{- with (include "docs-mcp.annotations" (list . (dict) "certificate")) }}
+  annotations: {{- . | nindent 4 }}
+  {{- end }}
+spec:
+  secretName: {{ include "docs-mcp.certSecretName" . }}
+  duration: {{ .Values.certManager.duration }}
+  renewBefore: {{ .Values.certManager.renewBefore }}
+  commonName: {{ default .Values.route.host .Values.certManager.commonName | required "certManager.commonName or route.host is required" }}
+  dnsNames:
+    {{- range (default (list .Values.route.host) .Values.certManager.dnsNames) }}
+    - {{ . | quote }}
+    {{- end }}
+  privateKey:
+    algorithm: {{ .Values.certManager.privateKey.algorithm }}
+    size: {{ .Values.certManager.privateKey.size }}
+    rotationPolicy: Always
+  issuerRef:
+    name: {{ include "docs-mcp.certIssuerName" . }}
+    kind: {{ .Values.certManager.issuerRef.kind }}
+    group: {{ .Values.certManager.issuerRef.group }}
+{{- end }}

@@ -1,0 +1,11 @@
+{{- if and .Values.certManager.enabled .Values.certManager.issuer.create }}
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: {{ include "docs-mcp.certIssuerName" . }}
+  labels: {{- include "docs-mcp.labels" . | nindent 4 }}
+  {{- with (include "docs-mcp.annotations" (list . (dict) "issuer")) }}
+  annotations: {{- . | nindent 4 }}
+  {{- end }}
+spec: {{- toYaml .Values.certManager.issuer.spec | nindent 2 }}
+{{- end }}

@@ -44,3 +44,10 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- define "docs-mcp.gitSecretName" -}}
 {{- default (printf "%s-git" (include "docs-mcp.fullname" .)) .Values.git.existingSecret }}
 {{- end }}
+{{- define "docs-mcp.certSecretName" -}}
+{{- default (printf "%s-tls" (include "docs-mcp.fullname" .)) .Values.certManager.secretName }}
+{{- end }}
+{{- define "docs-mcp.certIssuerName" -}}
+{{- if .Values.certManager.issuer.create }}{{ default (printf "%s-issuer" (include "docs-mcp.fullname" .)) .Values.certManager.issuerRef.name }}
+{{- else }}{{ required "certManager.issuerRef.name is required when certManager.issuer.create is false" .Values.certManager.issuerRef.name }}{{ end }}
+{{- end }}

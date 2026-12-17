@@ -40,6 +40,39 @@ helm upgrade -i docs-mcp oci://ghcr.io/amayacitta/helm-charts/docs-mcp --version
 
 Agent config: URL `https://<route-host>/mcp`, header `Authorization: Bearer <token>`.
 
+## TLS with cert-manager (optional)
+
+Disabled by default. When `certManager.enabled=true` the chart renders a cert-manager `Certificate` (secret `<fullname>-tls`) for the Route host, and optionally an `Issuer`. The values in `values.yaml` (`example-ca-keypair`, `admin@example.com`, ...) are placeholders; no real certificates or keys live in this repo. Either pass real values with `--set`, or pre-create the issuer and CA secret outside the repo.
+
+Use an issuer that already exists (recommended):
+
+```bash
+helm upgrade -i docs-mcp ... \
+  --set certManager.enabled=true \
+  --set certManager.issuerRef.name=my-cluster-issuer \
+  --set certManager.issuerRef.kind=ClusterIssuer \
+  --set certManager.useForRoute=true
+```
+
+Or have the chart create a CA `Issuer`, with the CA keypair secret pre-created:
+
+```bash
+oc create secret tls my-ca-keypair --cert=ca.crt --key=ca.key -n <ns>
+helm upgrade -i docs-mcp ... \
+  --set certManager.enabled=true --set certManager.issuer.create=true \
+  --set certManager.issuer.spec.ca.secretName=my-ca-keypair \
+  --set certManager.useForRoute=true
+```
+
+| Value | Purpose |
+|---|---|
+| `certManager.enabled` | Render the Certificate |
+| `certManager.useForRoute` | Route serves the secret via `tls.externalCertificate` (OpenShift 4.14+; the router needs read access to the secret) |
+| `certManager.secretName` / `commonName` / `dnsNames` | Default to `<fullname>-tls` / `route.host` / `[route.host]` |
+| `certManager.duration` / `renewBefore` / `privateKey.*` | Certificate lifetime and key settings |
+| `certManager.issuerRef.*` | Existing Issuer/ClusterIssuer to use |
+| `certManager.issuer.create` / `issuer.spec` | Create a namespaced Issuer from a raw spec |
+
 ## Security model
 
 - **Token egress is allowlisted.** The git token is only released to the host of `docs.repoUrl`, the GitHub/GitLab API hosts, and `docs.gitAllowedHosts`. A repointed `origin` or an agent-supplied clone URL gets no credentials, and API calls never follow redirects.

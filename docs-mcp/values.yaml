@@ -9,6 +9,8 @@ argocd:
     serviceAccount: -10
     secret: -10
     networkPolicy: -10
+    issuer: -10
+    certificate: -5
     service: 5
     statefulSet: 5
     route: 10
@@ -82,6 +84,46 @@ route:
   tls:
     termination: edge
     insecureEdgeTerminationPolicy: Redirect
+
+# cert-manager Certificate (and optional namespaced Issuer) for the Route host.
+# Disabled by default. Every value below is a PLACEHOLDER: supply real ones with
+# --set / a private values file, or pre-create the Issuer/CA secret out of band.
+# Never commit real certificates or keys here.
+certManager:
+  enabled: false
+  # Serve the issued cert from the Route via spec.tls.externalCertificate
+  # (OpenShift 4.14+; the router needs read access to the secret).
+  useForRoute: false
+  secretName: ""            # default <fullname>-tls
+  commonName: ""            # default route.host
+  dnsNames: []              # default [route.host]
+  duration: 2160h
+  renewBefore: 360h
+  privateKey:
+    algorithm: RSA
+    size: 2048
+  # Reference an existing (Cluster)Issuer, or let the chart create an Issuer.
+  issuerRef:
+    name: ""                # existing issuer name; default <fullname>-issuer when issuer.create
+    kind: Issuer            # Issuer | ClusterIssuer
+    group: cert-manager.io
+  issuer:
+    create: false
+    # Raw Issuer spec. Placeholder CA issuer: the Secret "example-ca-keypair"
+    # (tls.crt/tls.key) must be pre-created in the namespace, not stored in Git.
+    spec:
+      ca:
+        secretName: example-ca-keypair
+    # ACME example (placeholder values):
+    # spec:
+    #   acme:
+    #     server: https://acme-v02.api.letsencrypt.org/directory
+    #     email: admin@example.com
+    #     privateKeySecretRef:
+    #       name: example-acme-account-key
+    #     solvers:
+    #       - http01:
+    #           ingress: {}
 
 networkPolicy:
   enabled: true

@@ -1,0 +1,13 @@
+auth:
+  token: ci-token
+docs:
+  repoUrl: https://github.com/example/docs.git
+git:
+  token: ci-git-token
+route:
+  host: mcp.apps.example.com
+certManager:
+  enabled: true
+  useForRoute: true
+  issuer:
+    create: true
