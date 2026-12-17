@@ -34,7 +34,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version-file: mcp-go/image/go.mod
+          # go.mod only states the minimum (1.24); scan and build with the latest patched Go
+          go-version: stable
+          check-latest: true
 
       # --- source scanning ---
       - name: Vet
