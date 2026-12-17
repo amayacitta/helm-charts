@@ -1,8 +1,8 @@
-# mcp-go: docs MCP server for OpenShift
+# docs-mcp: docs MCP server for OpenShift
 
 A Go [MCP](https://modelcontextprotocol.io) server (streamable HTTP, `/mcp`) that lets an agent edit and build a Docusaurus site (Markdown + React Flow). It runs as a **StatefulSet** with a PVC at `/data`, so the git checkout, `node_modules` and npm cache survive restarts. Runs under `restricted-v2`, with a Route and NetworkPolicy.
 
-- `image/`: server source and Dockerfile (node:22 + git + the Go binary). Built to `ghcr.io/<owner>/docs-mcp` by `.github/workflows/build-mcp-go.yaml`.
+- `image/`: server source and Dockerfile (node:22 + git + the Go binary). Built to `ghcr.io/<owner>/docs-mcp` by `.github/workflows/build-docs-mcp.yaml`.
 - Chart: this directory, published to GHCR by `release-charts.yaml`.
 
 ## Tools
@@ -32,7 +32,7 @@ GitLab tokens: use a project access token with role Developer and scope `api` (t
 ## Install
 
 ```bash
-helm upgrade -i docs-mcp oci://ghcr.io/amayacitta/helm-charts/mcp-go --version <v> -n <ns> --create-namespace \
+helm upgrade -i docs-mcp oci://ghcr.io/amayacitta/helm-charts/docs-mcp --version <v> -n <ns> --create-namespace \
   --set auth.existingSecret=mcp-auth --set git.existingSecret=mcp-git \
   --set docs.repoUrl=https://github.com/<owner>/<docs-repo>.git \
   --set route.host=docs-mcp.apps.example.com

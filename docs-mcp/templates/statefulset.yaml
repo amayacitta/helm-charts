@@ -2,17 +2,17 @@
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
-  name: {{ include "mcp-go.fullname" . }}
-  labels: {{- include "mcp-go.labels" . | nindent 4 }}
-  {{- with (include "mcp-go.annotations" (list . nil "statefulSet")) }}
+  name: {{ include "docs-mcp.fullname" . }}
+  labels: {{- include "docs-mcp.labels" . | nindent 4 }}
+  {{- with (include "docs-mcp.annotations" (list . nil "statefulSet")) }}
   annotations: {{- . | nindent 4 }}
   {{- end }}
 spec:
-  serviceName: {{ include "mcp-go.fullname" . }}-headless
+  serviceName: {{ include "docs-mcp.fullname" . }}-headless
   replicas: {{ .Values.replicaCount }}
   podManagementPolicy: OrderedReady
   selector:
-    matchLabels: {{- include "mcp-go.selectorLabels" . | nindent 6 }}
+    matchLabels: {{- include "docs-mcp.selectorLabels" . | nindent 6 }}
   persistentVolumeClaimRetentionPolicy:
     whenDeleted: {{ ternary "Retain" "Delete" .Values.persistence.retainOnDelete }}
     whenScaled: {{ ternary "Retain" "Delete" .Values.persistence.retainOnDelete }}
@@ -22,11 +22,11 @@ spec:
         {{- with .Values.global.annotations }}{{ toYaml . | nindent 8 }}{{- end }}
         {{- with .Values.podAnnotations }}{{ toYaml . | nindent 8 }}{{- end }}
       labels:
-        {{- include "mcp-go.selectorLabels" . | nindent 8 }}
+        {{- include "docs-mcp.selectorLabels" . | nindent 8 }}
         {{- with .Values.global.labels }}{{ toYaml . | nindent 8 }}{{- end }}
         {{- with .Values.podLabels }}{{ toYaml . | nindent 8 }}{{- end }}
     spec:
-      serviceAccountName: {{ include "mcp-go.serviceAccountName" . }}
+      serviceAccountName: {{ include "docs-mcp.serviceAccountName" . }}
       automountServiceAccountToken: false
       terminationGracePeriodSeconds: 30
       {{- with .Values.imagePullSecrets }}
@@ -35,7 +35,7 @@ spec:
       securityContext: {{- toYaml .Values.podSecurityContext | nindent 8 }}
       containers:
         - name: mcp
-          image: {{ include "mcp-go.image" . | quote }}
+          image: {{ include "docs-mcp.image" . | quote }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           securityContext: {{- toYaml .Values.securityContext | nindent 12 }}
           ports:
@@ -44,13 +44,13 @@ spec:
             - name: MCP_AUTH_TOKEN
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "mcp-go.authSecretName" . }}
+                  name: {{ include "docs-mcp.authSecretName" . }}
                   key: {{ .Values.auth.existingSecretKey }}
             {{- if $gitSecret }}
             - name: GIT_TOKEN
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "mcp-go.gitSecretName" . }}
+                  name: {{ include "docs-mcp.gitSecretName" . }}
                   key: {{ .Values.git.existingSecretKey }}
             - name: GIT_USERNAME
               value: {{ .Values.git.username | quote }}
@@ -97,7 +97,7 @@ spec:
   volumeClaimTemplates:
     - metadata:
         name: data
-        labels: {{- include "mcp-go.selectorLabels" . | nindent 10 }}
+        labels: {{- include "docs-mcp.selectorLabels" . | nindent 10 }}
       spec:
         accessModes: {{- toYaml .Values.persistence.accessModes | nindent 10 }}
         {{- with .Values.persistence.storageClassName }}

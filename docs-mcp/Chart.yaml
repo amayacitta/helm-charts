@@ -1,6 +1,6 @@
 apiVersion: v2
-name: mcp-go
+name: docs-mcp
 description: MCP server (Go) for editing and building a Docusaurus docs site - git, GitLab, npm, filesystem and NetBox-to-React-Flow tools - as a StatefulSet with persistent storage on OpenShift
 type: application
-version: 0.1.2
+version: 0.1.3
 appVersion: "0.1.0"

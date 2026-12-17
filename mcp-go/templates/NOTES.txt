@@ -1,6 +1,0 @@
-MCP endpoint: https://{{ .Values.route.host | default "<route host>" }}/mcp   (oc get route {{ include "mcp-go.fullname" . }} -n {{ .Release.Namespace }})
-Auth: send "Authorization: Bearer <token>"
-Workspace PVC: data-{{ include "mcp-go.fullname" . }}-0
-{{- if not .Values.docs.repoUrl }}
-No docs.repoUrl set: ask the agent to call git_clone, or set docs.repoUrl.
-{{- end }}

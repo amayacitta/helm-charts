@@ -1,4 +1,4 @@
-module github.com/amayacitta/mcp-go
+module github.com/amayacitta/docs-mcp
 
 go 1.26.0
 

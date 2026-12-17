@@ -1,18 +1,18 @@
-# Scans, builds and publishes the mcp-go (docs MCP server) image to GHCR.
+# Scans, builds and publishes the docs-mcp (docs MCP server) image to GHCR.
 # Pipeline: scan source/chart -> build locally -> scan image -> push (never on PRs).
 # A weekly job re-scans the published image, since new CVEs appear after a build.
-name: Build mcp-go image
+name: Build docs-mcp image
 
 on:
   pull_request:
     paths:
-      - "mcp-go/**"
-      - ".github/workflows/build-mcp-go.yaml"
+      - "docs-mcp/**"
+      - ".github/workflows/build-docs-mcp.yaml"
   push:
     branches: [main]
     paths:
-      - "mcp-go/**"
-      - ".github/workflows/build-mcp-go.yaml"
+      - "docs-mcp/**"
+      - ".github/workflows/build-docs-mcp.yaml"
   schedule:
     - cron: "0 6 * * 1"
   workflow_dispatch:
@@ -40,16 +40,16 @@ jobs:
 
       # --- source scanning ---
       - name: Vet
-        working-directory: mcp-go/image
+        working-directory: docs-mcp/image
         run: go vet ./...
       - name: govulncheck (reachable Go vulnerabilities)
-        working-directory: mcp-go/image
+        working-directory: docs-mcp/image
         run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
       - name: Trivy (go.mod vulnerabilities, secrets, Dockerfile misconfig)
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
-          scan-ref: mcp-go
+          scan-ref: docs-mcp
           scanners: vuln,secret,misconfig
           severity: HIGH,CRITICAL
           ignore-unfixed: true
@@ -60,8 +60,8 @@ jobs:
       - name: Render chart for scanning
         run: |
           mkdir -p .rendered
-          for f in mcp-go/ci/*.yaml; do
-            helm template scan mcp-go -f "$f" > ".rendered/$(basename "$f")"
+          for f in docs-mcp/ci/*.yaml; do
+            helm template scan docs-mcp -f "$f" > ".rendered/$(basename "$f")"
           done
       - name: Trivy (Kubernetes manifest misconfig)
         uses: aquasecurity/trivy-action@v0.36.0
@@ -76,7 +76,7 @@ jobs:
       - name: Build image (local, for scanning)
         uses: docker/build-push-action@v6
         with:
-          context: mcp-go/image
+          context: docs-mcp/image
           load: true
           push: false
           tags: docs-mcp:scan
@@ -88,7 +88,7 @@ jobs:
           image-ref: docs-mcp:scan
           severity: HIGH,CRITICAL
           ignore-unfixed: true
-          trivyignores: mcp-go/image/.trivyignore.yaml
+          trivyignores: docs-mcp/image/.trivyignore.yaml
           exit-code: "1"
 
       - name: Login to GHCR
@@ -108,7 +108,7 @@ jobs:
       - name: Push image
         uses: docker/build-push-action@v6
         with:
-          context: mcp-go/image
+          context: docs-mcp/image
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
@@ -134,5 +134,5 @@ jobs:
           image-ref: ${{ env.IMAGE }}:latest
           severity: HIGH,CRITICAL
           ignore-unfixed: true
-          trivyignores: mcp-go/image/.trivyignore.yaml
+          trivyignores: docs-mcp/image/.trivyignore.yaml
           exit-code: "1"
