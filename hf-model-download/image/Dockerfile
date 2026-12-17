@@ -4,6 +4,11 @@ ENV PIP_NO_CACHE_DIR=1 \
     PYTHONUNBUFFERED=1 \
     HF_HUB_DISABLE_TELEMETRY=1
 
+# Pick up Debian security fixes newer than the base image
+RUN apt-get update \
+ && apt-get upgrade -y \
+ && rm -rf /var/lib/apt/lists/*
+
 RUN pip install "huggingface_hub>=0.34" hf_xet awscli
 
 COPY download.sh /usr/local/bin/download.sh
