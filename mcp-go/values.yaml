@@ -1,0 +1,112 @@
+global:
+  labels: {}
+  annotations: {}
+
+# Argo CD sync waves (ignored by plain `helm install`).
+argocd:
+  enabled: true
+  syncWaves:
+    serviceAccount: -10
+    secret: -10
+    networkPolicy: -10
+    service: 5
+    statefulSet: 5
+    route: 10
+
+# The workspace (git checkout, node_modules, npm cache) lives on the PVC, so
+# this must stay at 1: the volume is ReadWriteOnce and the working tree is not
+# safe to share between replicas.
+replicaCount: 1
+
+image:
+  repository: ghcr.io/amayacitta/docs-mcp
+  tag: latest
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: true
+  annotations: {}
+  name: ""
+
+service:
+  port: 8080
+
+# Static bearer token clients send as `Authorization: Bearer <token>`.
+# Prefer existingSecret (key: token) so the token is not stored in Git.
+auth:
+  existingSecret: ""
+  existingSecretKey: token
+  token: ""
+
+# Docs repository and credentials for push / PR creation.
+docs:
+  repoUrl: ""            # https clone URL; cloned on first start if the PVC is empty
+  branch: ""             # branch to clone (default: remote HEAD)
+  dir: docs              # clone location, relative to the workspace
+  protectedBranches: "main"   # git_push refuses these; use PRs
+  gitAuthorName: docs-agent
+  gitAuthorEmail: docs-agent@users.noreply.github.com
+  githubApiUrl: https://api.github.com
+  # Hosts the git token may be sent to (comma separated). The hosts of repoUrl,
+  # githubApiUrl and gitlabApiUrl are always included; anything else gets no token.
+  gitAllowedHosts: ""
+  gitlabApiUrl: ""     # empty = derived from the origin remote (https://<host>/api/v4)
+  maxOutputBytes: 65536
+
+git:
+  username: x-access-token
+  # Secret with a PAT / GitHub App token that can push branches and open PRs.
+  existingSecret: ""
+  existingSecretKey: token
+  token: ""
+
+persistence:
+  size: 10Gi
+  storageClassName: ""
+  accessModes: [ReadWriteOnce]
+  # Delete the PVC when the StatefulSet is scaled down or deleted.
+  retainOnDelete: true
+
+# OpenShift Route, TLS terminated at the router. The bearer token travels in a
+# header, so keep TLS on.
+route:
+  enabled: true
+  host: ""
+  path: ""
+  annotations:
+    # npm install / docusaurus build calls can be long
+    haproxy.router.openshift.io/timeout: 30m
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect
+
+networkPolicy:
+  enabled: true
+  # Extra ingress peers (e.g. the namespace running your agent)
+  extraIngress: []
+
+# restricted-v2 compatible: no runAsUser/fsGroup, the SCC assigns them.
+podSecurityContext:
+  runAsNonRoot: true
+  seccompProfile:
+    type: RuntimeDefault
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: [ALL]
+
+# Docusaurus builds are memory hungry
+resources:
+  requests: { cpu: 250m, memory: 1Gi }
+  limits: { cpu: "2", memory: 3Gi }
+
+extraEnv: []
+podAnnotations: {}
+podLabels: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}
