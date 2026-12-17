@@ -6,9 +6,14 @@ COPY *.go ./
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /docs-mcp .
 
 FROM node:22-bookworm-slim
+# Pick up Debian security fixes newer than the base image, and replace the npm
+# bundled with Node (its vendored tar/cross-spawn/etc. lag behind) with npm 12.
 RUN apt-get update \
+ && apt-get upgrade -y \
  && apt-get install -y --no-install-recommends git ca-certificates \
- && rm -rf /var/lib/apt/lists/*
+ && rm -rf /var/lib/apt/lists/* \
+ && npm install -g npm@12 \
+ && npm cache clean --force
 COPY --from=build /docs-mcp /usr/local/bin/docs-mcp
 COPY git-askpass.sh /usr/local/bin/git-askpass
 RUN chmod 0755 /usr/local/bin/git-askpass /usr/local/bin/docs-mcp \
