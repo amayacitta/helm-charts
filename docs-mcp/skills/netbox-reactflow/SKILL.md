@@ -1,6 +1,8 @@
 ---
 name: netbox-reactflow
 description: Use when you need to build React Flow {nodes, edges} JSON from NetBox for an end-to-end network diagram of devices in racks, with cable labels and filterable metadata, using a NetBox MCP server together with the docs-mcp server (reactflow_validate, fs_write, git and build tools).
+metadata:
+  version: "1.1.0"
 ---
 
 # NetBox to React Flow (rack network diagrams)

@@ -1,6 +1,8 @@
 ---
 name: docs-mcp
 description: Use when editing, building or proposing changes to a Docusaurus documentation site through the docs-mcp MCP server (filesystem, git, npm, GitLab/GitHub and NetBox-to-React-Flow tools). Covers the branch, edit, build, push and merge-request workflow and the site's content conventions.
+metadata:
+  version: "1.1.0"
 ---
 
 # docs-mcp
