@@ -1,14 +1,20 @@
-# Builds the hf-model-download downloader image and pushes it to GHCR.
+# Scans, builds and publishes the hf-model-downloader image to GHCR.
+# Pipeline: scan source -> build locally -> scan image -> push (never on PRs).
+# A weekly job re-scans the published image, since new CVEs appear after a build.
 name: Build hf-model-downloader image
 
 on:
   pull_request:
     paths:
       - "hf-model-download/image/**"
+      - ".github/workflows/build-hf-downloader.yaml"
   push:
     branches: [main]
     paths:
       - "hf-model-download/image/**"
+      - ".github/workflows/build-hf-downloader.yaml"
+  schedule:
+    - cron: "0 6 * * 2"
   workflow_dispatch:
 
 permissions:
@@ -19,13 +25,39 @@ env:
 
 jobs:
   build:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
     steps:
       - uses: actions/checkout@v4
+      - name: Trivy (secrets, Dockerfile misconfig)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: hf-model-download/image
+          scanners: vuln,secret,misconfig
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
       - uses: docker/setup-buildx-action@v3
+      - name: Build image (local, for scanning)
+        uses: docker/build-push-action@v6
+        with:
+          context: hf-model-download/image
+          load: true
+          push: false
+          tags: hf-model-downloader:scan
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Trivy (image OS packages and Python libraries)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: hf-model-downloader:scan
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
       - name: Login to GHCR
         if: github.event_name != 'pull_request'
         uses: docker/login-action@v3
@@ -40,7 +72,8 @@ jobs:
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
             type=sha
-      - uses: docker/build-push-action@v6
+      - name: Push image
+        uses: docker/build-push-action@v6
         with:
           context: hf-model-download/image
           push: ${{ github.event_name != 'pull_request' }}
@@ -48,3 +81,24 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  # Weekly: scan what is actually published for newly disclosed CVEs.
+  scan-published:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}:latest
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
