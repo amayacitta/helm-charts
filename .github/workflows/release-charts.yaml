@@ -1,16 +1,20 @@
 # Validates Helm charts on PRs and publishes them to GHCR (OCI) on merge to main.
-# Pipeline: detect (list charts) -> validate (lint/template) -> publish
+# Only charts whose `version` in Chart.yaml changed are validated/published, so
+# bump the version to release a change (unchanged charts are skipped).
+# Pipeline: detect (bumped charts) -> validate (lint/template) -> publish
 name: Release Helm charts
 
 on:
-  # PRs touching files inside any subdirectory: validate only
+  # PRs touching a Chart.yaml: validate only
   pull_request:
     paths:
-      - "*/**"
-  # Merges to main: validate and publish
+      - "*/Chart.yaml"
+  # Merges to main touching a Chart.yaml: validate and publish
   push:
     branches: [main]
-  # Manual run
+    paths:
+      - "*/Chart.yaml"
+  # Manual run (processes every chart)
   workflow_dispatch:
 
 # Least-privilege default; the publish job adds packages: write itself
@@ -22,8 +26,9 @@ env:
   OCI_REPO: oci://ghcr.io/${{ github.repository_owner }}/helm-charts
 
 jobs:
-  # Job 1: list every chart directory (contains Chart.yaml) as a JSON array for the matrix.
-  # All charts are processed each run; publish skips versions that already exist.
+  # Job 1: list the charts (directories with a Chart.yaml) whose version was bumped
+  # as a JSON array for the matrix. Manual runs include every chart. Charts that are
+  # new in this change count as bumped.
   detect:
     runs-on: ubuntu-latest
     outputs:
@@ -31,17 +36,55 @@ jobs:
       any: ${{ steps.find.outputs.any }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # need the base commit to compare versions
       - id: find
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
         run: |
-          charts=$(for f in */Chart.yaml; do [ -f "$f" ] && dirname "$f"; done | jq -R . | jq -sc .)
+          set -euo pipefail
+          version() { grep -m1 '^version:' | awk '{print $2}' | tr -d '"'; }
+
+          base=""
+          case "$EVENT" in
+            pull_request) base="$PR_BASE" ;;
+            push) base="$PUSH_BEFORE" ;;
+          esac
+          # no usable base (manual run, new branch, force-push): treat every chart as changed
+          if [ -n "$base" ] && ! git cat-file -e "${base}^{commit}" 2>/dev/null; then base=""; fi
+
+          bumped=()
+          for f in */Chart.yaml; do
+            [ -f "$f" ] || continue
+            dir=$(dirname "$f")
+            new=$(version < "$f")
+            if [ -z "$base" ]; then
+              bumped+=("$dir")
+              continue
+            fi
+            old=$(git show "${base}:${f}" 2>/dev/null | version || true)
+            if [ "$old" != "$new" ]; then
+              echo "$dir: ${old:-<new>} -> $new"
+              bumped+=("$dir")
+            fi
+          done
+
+          if [ ${#bumped[@]} -eq 0 ]; then
+            charts='[]'
+          else
+            charts=$(printf '%s\n' "${bumped[@]}" | jq -R . | jq -sc .)
+          fi
           echo "charts=$charts" >> "$GITHUB_OUTPUT"
-          # an empty matrix would fail, so flag whether any charts exist
+          # an empty matrix would fail, so flag whether any charts were bumped
           echo "any=$([ "$charts" != "[]" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "Bumped charts: $charts"
 
   # Job 2: lint and render each chart (one matrix job per chart)
   validate:
     needs: detect
-    if: needs.detect.outputs.any == 'true' # skip when there are no charts
+    if: needs.detect.outputs.any == 'true' # skip when no chart version was bumped
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false # one failing chart does not cancel the others
