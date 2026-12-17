@@ -43,12 +43,15 @@ Check the actual site first; these are the usual patterns:
 
 ## Network topology diagrams (NetBox to React Flow)
 
-When the user has a NetBox MCP server available:
+For rack and end-to-end network diagrams, load the `netbox-reactflow` skill and follow it; it covers fetching from NetBox, building nodes and cable-labelled edges, validating, and the filtering requirements. The points that matter from this server's side:
 
-1. Query it for devices and cables and pass the JSON straight to `netbox_to_reactflow` (inline `json`, or `path` to a file saved with `fs_write`). Use `group_by` (`site`, `role`, `location`, `tenant` or `none`) to control layout, and `output_path` to write the `{nodes, edges}` JSON into the site's data folder.
-2. Run `reactflow_validate` on the result.
-3. Use `json_inspect` to explain an unfamiliar JSON payload before transforming it.
-4. Render it from a React component in the site; the `reactflow` package may need adding with `npm_install` (`packages: ["reactflow@11"]`). Rebuild to confirm.
+- `netbox_to_reactflow` is a quick converter for small device/cable graphs. It labels edges only `portA ↔ portB` and does not group by rack, so for rack diagrams with cable labels build the JSON in the NetBox MCP's Python sandbox and write it with `fs_write`.
+- Always run `reactflow_validate` on the written file. It checks unique ids, numeric positions and edge references, but not that group (rack) nodes precede their children; check that yourself.
+- Keep each JSON file modest (aim for under about 60,000 characters) and shard by site, location or rack group; large payloads are slow, may be truncated, and cost context both when read and when written.
+- Diagrams must be filterable, and racks are commonly selected by NetBox rack tags. Put filter metadata (role, rack, rack tags, site, status, device and cable tags, cable type) on every node and edge, and build the page component with filters, search, a neighbour "focus" mode and label toggles.
+- Use `json_inspect` to understand any unfamiliar NetBox payload before transforming it.
+- The data is a snapshot: put the scope and pulled date on the page, and mask IPs, hostnames and descriptions if the site is public.
+- The React Flow package may need adding with `npm_install` (`packages: ["reactflow@11"]`); render client-side only, in a fixed-height container, then run `docusaurus_build`.
 
 ## Troubleshooting
 
