@@ -156,6 +156,8 @@ runAsUser: {{ . }}
       key: S3_SECRET_KEY
 - name: S3_PATH
   value: {{ required "Value 'extraInit.s3modelpath' must be defined !" .Values.extraInit.s3modelpath | quote }}
+- name: MODEL_DIR
+  value: {{ printf "/data/%s" (required "Value 'extraInit.modelDownload.modelId' must be defined !" .Values.extraInit.modelDownload.modelId) | quote }}
 {{- if hasKey .Values.extraInit "awsEc2MetadataDisabled" }}
 - name: AWS_EC2_METADATA_DISABLED
   value: {{ .Values.extraInit.awsEc2MetadataDisabled | toString | quote }}

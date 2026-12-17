@@ -26,7 +26,7 @@ image:
   command:                 # lists are replaced, not merged, so repeat the whole command
     - vllm
     - serve
-    - Qwen/Qwen2.5-1.5B-Instruct                # model ID, see "Model source" below
+    - /data/Qwen/Qwen2.5-1.5B-Instruct          # model path or ID, see "Model source" below
     - --tensor-parallel-size
     - "2"
     - --host
@@ -37,13 +37,13 @@ image:
 
 ### Model source
 
-The model volume is mounted at `/data`, which is also the container's working directory. `image.command` takes a Hugging Face model ID (default `Qwen/Qwen2.5-1.5B-Instruct`) for every source. If the folder `/data/<model ID>` exists, vLLM serves it from there; otherwise it downloads the ID from Hugging Face into `HF_HOME` (`/data`):
+The model volume is mounted at `/data`, which is also the container's working directory. `image.command` takes the model location (default `/data/Qwen/Qwen2.5-1.5B-Instruct`), which is `/data/<model ID>` for the S3 and pre-populated volume sources. Use a plain Hugging Face model ID (e.g. `Qwen/Qwen2.5-1.5B-Instruct`) to have vLLM download it into `HF_HOME` (`/data/.cache/huggingface`) at startup:
 
-- **S3 (recommended):** enable `extraInit.modelDownload` (see below). The S3 path is synced into `/data/<model ID>`.
+- **S3 (recommended):** enable `extraInit.modelDownload` (see below). The S3 path is synced into `/data/<modelId>`.
 - **Pre-populated volume:** put the model files in `/data/<model ID>` on the PVC (`persistence.existingClaim`).
-- **Hugging Face:** do nothing extra; set `huggingface.enabled` for gated models.
+- **Hugging Face:** set `image.command` to the model ID instead of a `/data/...` path; set `huggingface.enabled` for gated models.
 
-The S3 sync and `image.command` must use the same model ID, otherwise vLLM downloads from Hugging Face instead.
+With S3, `extraInit.modelDownload.modelId` and the `/data/<model ID>` path in `image.command` must match, otherwise vLLM won't find the synced model.
 
 Notes:
 - `containerPort` and the `--port` argument in `image.command` must match. The probes use `containerPort` by default.
@@ -76,7 +76,7 @@ image:
     - name: HOME
       value: /data/.cache
     - name: HF_HOME
-      value: /data
+      value: /data/.cache/huggingface
     - name: XDG_CACHE_HOME
       value: /data/.cache
     - name: VLLM_API_KEY
@@ -123,13 +123,15 @@ The namespace must already exist, or add `--create-namespace`.
 
 ### With S3 model download
 
-A Job syncs the contents of `s3://<bucket>/<path>` into `/data/<model ID>` (for the default, `/data/Qwen/Qwen2.5-1.5B-Instruct`) and an init container in the vLLM pod waits until the sync has finished. The default `image.command` model ID resolves to that folder. Use a path pointing at the single model folder with a trailing slash, otherwise everything under the prefix is downloaded. The Job is scheduled onto the same node as the vLLM pod when the volume is `ReadWriteOnce`.
+A Job syncs the contents of `s3://<bucket>/<path>` into `/data/<modelId>` (for the default, `/data/Qwen/Qwen2.5-1.5B-Instruct`; set via `extraInit.modelDownload.modelId`) and an init container in the vLLM pod waits until the sync has finished. The default `image.command` path points at that folder. Use a path pointing at the single model folder with a trailing slash, otherwise everything under the prefix is downloaded. The Job is scheduled onto the same node as the vLLM pod when the volume is `ReadWriteOnce`.
 
 ```bash
 helm upgrade --install --namespace=$NAMESPACE <release> . \
   --values my-values.yaml \
   --set extraInit.modelDownload.enabled=true
 ```
+
+Set `extraInit.modelDownload.modelId` (default `Qwen/Qwen2.5-1.5B-Instruct`) to choose the local folder `/data/<modelId>` the files are synced into; keep it in line with the `/data/<model ID>` path in `image.command`.
 
 Set `extraInit.s3modelpath=<path/in/bucket/>` (default `models/Qwen/Qwen2.5-1.5B-Instruct/`) to choose the model folder in the bucket. It is the downloader chart's `<s3.path>/<model.id>/` (see the `hf-model-download` chart, which uploads in this layout).
 

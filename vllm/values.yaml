@@ -38,7 +38,7 @@ image:
     - name: "HOME"
       value: "/data/.cache"
     - name: "HF_HOME"
-      value: "/data"
+      value: "/data/.cache/huggingface"
     - name: "XDG_CACHE_HOME"
       value: "/data/.cache"
     # Reserve CPU cores for the vLLM runtime on CPU-only nodes
@@ -68,10 +68,11 @@ image:
     - vllm
     - serve
 
-    # Hugging Face model ID. The container runs in /data (the model volume), so if
-    # /data/<model ID> exists (synced from S3 or pre-populated) vLLM serves it from there;
-    # otherwise vLLM downloads the ID from Hugging Face into HF_HOME (/data).
-    - Qwen/Qwen2.5-1.5B-Instruct
+    # Model location. /data is the model volume (PVC); extraInit.modelDownload (S3) syncs the model
+    # into /data/Qwen/Qwen2.5-1.5B-Instruct, so keep this path when using S3 or a pre-populated volume.
+    # To pull from Hugging Face instead, use a model ID here, e.g. Qwen/Qwen2.5-1.5B-Instruct
+    # (downloaded into HF_HOME under /data/.cache/huggingface at startup).
+    - /data/Qwen/Qwen2.5-1.5B-Instruct
 
     # model name exposed by the API (set it to match your model)
     - --served-model-name
@@ -257,8 +258,11 @@ extraInit:
   # Model download functionality (optional)
   modelDownload:
     # Enable model download job and wait container. The contents of the S3 path are synced
-    # into /data/Qwen/Qwen2.5-1.5B-Instruct, i.e. /data/<model ID> (the model ID in image.command).
+    # into /data/<modelId>, so image.command must serve that same model ID (the default).
     enabled: false
+    # Model ID; the S3 contents are synced into /data/<modelId> (exposed to the containers as MODEL_DIR).
+    # Keep in sync with the model ID in image.command.
+    modelId: "Qwen/Qwen2.5-1.5B-Instruct"
     # Secret (created via .Values.secrets or externally) holding
     # S3_ACCESS_KEY and S3_SECRET_KEY
     secretName: s3-secret
@@ -296,7 +300,7 @@ extraInit:
       # Arguments for the wait container
       args:
         - "-eucx"
-        - "while aws ${S3_CLI_ARGS:-} --endpoint-url $S3_ENDPOINT_URL s3 sync --dryrun s3://$S3_BUCKET_NAME/$S3_PATH /data/Qwen/Qwen2.5-1.5B-Instruct | grep -q download; do sleep 10; done"
+        - "while aws ${S3_CLI_ARGS:-} --endpoint-url $S3_ENDPOINT_URL s3 sync --dryrun s3://$S3_BUCKET_NAME/$S3_PATH $MODEL_DIR | grep -q download; do sleep 10; done"
       # Optional environment variable overrides
       # env:
       #   - name: MODEL_ID
@@ -308,9 +312,9 @@ extraInit:
       # Arguments for the download job
       args:
         - "-eucx"
-        - "aws ${S3_CLI_ARGS:-} --endpoint-url $S3_ENDPOINT_URL s3 sync s3://$S3_BUCKET_NAME/$S3_PATH /data/Qwen/Qwen2.5-1.5B-Instruct"
+        - "aws ${S3_CLI_ARGS:-} --endpoint-url $S3_ENDPOINT_URL s3 sync s3://$S3_BUCKET_NAME/$S3_PATH $MODEL_DIR"
       # Environment variable overrides (optional). When set, these REPLACE the default S3 variables
-      # (S3_ENDPOINT_URL, S3_BUCKET_NAME, AWS_*, S3_PATH) entirely.
+      # (S3_ENDPOINT_URL, S3_BUCKET_NAME, AWS_*, S3_PATH, MODEL_DIR) entirely.
       # HF_TOKEN is still appended automatically from the huggingface.* Secret when huggingface.enabled=true,
       # so don't put a token in plain text here.
       # env:
