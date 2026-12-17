@@ -2,7 +2,7 @@
 name: netbox-reactflow
 description: Use when you need to build React Flow {nodes, edges} JSON from NetBox for an end-to-end network diagram of devices in racks, with cable labels and filterable metadata, using a NetBox MCP server together with the docs-mcp server (reactflow_validate, fs_write, git and build tools).
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 # NetBox to React Flow (rack network diagrams)
@@ -197,6 +197,18 @@ Implement filtering as a pure function from the full `{nodes, edges}` plus a fil
 ## 7. Finish
 
 Add or update the page and component, run `npm_install` if React Flow is missing (`packages: ["reactflow@11"]`, or match the project's version), run `docusaurus_build`, then commit on a branch and open a merge request via the `docs-mcp` skill. State the scope, mode, shard list and the date the data was pulled in the description and on the page.
+
+## 8. Definition of done (check every item)
+
+A previous run produced JSON and a table page but no diagram. Do not report success until all of these are true:
+
+- The JSON is under the Docusaurus project folder (for example `site/src/components/<Name>/` or `site/static/`), not a repo-root `src/` outside it.
+- It has `nodes` and, where cables exist, `edges`. Zero edges when the scope has cables means the cable step failed; investigate instead of shipping it.
+- The scope in the JSON matches what you tell the user (racks, devices). Count them from the file, do not repeat NetBox totals from memory.
+- The React Flow package is in `package.json`, and the component imports the JSON rather than duplicating it.
+- The page is `.mdx`, imports the component and renders `<Component />`; confirm with `fs_search`.
+- The component lives in `src/components/`, never `src/theme/`.
+- `docusaurus_build` passes, and the summary lists the real file paths.
 
 ## Guidance
 

@@ -2,7 +2,7 @@
 name: docs-mcp
 description: Use when editing, building or proposing changes to a Docusaurus documentation site through the docs-mcp MCP server (filesystem, git, npm, GitLab/GitHub and NetBox-to-React-Flow tools). Covers the branch, edit, build, push and merge-request workflow and the site's content conventions.
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 # docs-mcp
@@ -29,6 +29,20 @@ Work on a Docusaurus docs site through the docs-mcp MCP server. The server keeps
 7. **Commit and push.** `git_commit` with a concise message (match the repo's history via `git_log`), then `git_push`.
 8. **Open the request.** `gitlab_create_mr` or `github_create_pr`, with a short summary of what changed and why.
 9. **Check CI.** `gitlab_pipelines` for the branch; if a job fails, `gitlab_job_log` to find out why, fix, push again. `gitlab_get_mr` shows mergeability and conflicts. If the branch is behind, `git_fetch` then `git_merge` the base branch.
+
+## Verify before you report
+
+A page that exists is not a page that works. Past failures: a topology component was written but never imported by the page, so nothing rendered, and the summary still claimed success. Before saying a feature is done:
+
+- Paths: report the real paths relative to the repo root (check with `fs_list`/`git_status`), never ones you assume. The Docusaurus project is often a subfolder such as `site/`, and anything outside it (for example a root `src/data/`) is invisible to the build.
+- Wiring: a React component only renders if a page imports it AND uses it as a tag. Plain `.md` cannot import components; use `.mdx`. Prove it with `fs_search` for both the import and the `<Component />` tag in the page.
+- Placement: do not put components or data in `src/theme/` (that is Docusaurus's swizzle folder). Put components in `src/components/<Name>/` and import data files from there, or from `static/`.
+- Dependencies: if the task says React Flow, the package (`reactflow@11` or `@xyflow/react`) must be in `package.json`. Hand-drawn `<div>` boxes are not React Flow. Do not substitute silently; if you cannot do it, say so.
+- Data: the component must actually read the JSON you generated. Hardcoded copies of the data are a defect.
+- Build: `docusaurus_build` must pass after the last edit.
+- Claims: only state counts, racks or devices you verified in the files. Do not report scope (for example "7 racks") that is not in the data you wrote.
+- Pushing: a push to a feature branch plus a merge request is the deliverable; never claim the page is live at a URL until a human has merged it and the deployment has run.
+- Moving pages: when asked to place a page at a section root, use a single file there (for example `showcase/tech-lab-hardware.mdx`) and delete the old folder and its `_category_.json`.
 
 ## Content conventions
 
