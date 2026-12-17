@@ -5,7 +5,7 @@ docs:
 git:
   token: ci-git-token
 route:
-  host: mcp.apps.example.com
+  host: mcp.example.com
 certManager:
   enabled: true
   useForRoute: true

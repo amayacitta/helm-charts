@@ -51,3 +51,7 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- if .Values.certManager.issuer.create }}{{ default (printf "%s-issuer" (include "docs-mcp.fullname" .)) .Values.certManager.issuerRef.name }}
 {{- else }}{{ required "certManager.issuerRef.name is required when certManager.issuer.create is false" .Values.certManager.issuerRef.name }}{{ end }}
 {{- end }}
+{{- /* true (non-empty) when cert-manager is enabled and the route host is not an OpenShift-owned *.apps.* domain */ -}}
+{{- define "docs-mcp.certEnabled" -}}
+{{- if and .Values.certManager.enabled (not (regexMatch "^[^.]+\\.apps\\..+" (default "" .Values.route.host))) }}true{{ end -}}
+{{- end }}

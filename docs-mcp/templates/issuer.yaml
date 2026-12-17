@@ -1,4 +1,4 @@
-{{- if and .Values.certManager.enabled .Values.certManager.issuer.create }}
+{{- if and (include "docs-mcp.certEnabled" .) .Values.certManager.issuer.create }}
 apiVersion: cert-manager.io/v1
 kind: Issuer
 metadata:

@@ -20,10 +20,10 @@ spec:
     weight: 100
   port:
     targetPort: http
-  {{- if or .Values.route.tls .Values.certManager.useForRoute }}
+  {{- if or .Values.route.tls (and (include "docs-mcp.certEnabled" .) .Values.certManager.useForRoute) }}
   tls:
     {{- toYaml (omit (default (dict) .Values.route.tls) "externalCertificate") | nindent 4 }}
-    {{- if and .Values.certManager.enabled .Values.certManager.useForRoute }}
+    {{- if and (include "docs-mcp.certEnabled" .) .Values.certManager.useForRoute }}
     externalCertificate:
       name: {{ include "docs-mcp.certSecretName" . }}
     {{- end }}

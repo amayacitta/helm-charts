@@ -42,7 +42,7 @@ Agent config: URL `https://<route-host>/mcp`, header `Authorization: Bearer <tok
 
 ## TLS with cert-manager (optional)
 
-Disabled by default. When `certManager.enabled=true` the chart renders a cert-manager `Certificate` (secret `<fullname>-tls`) for the Route host, and optionally an `Issuer`. The values in `values.yaml` (`example-ca-keypair`, `admin@example.com`, ...) are placeholders; no real certificates or keys live in this repo. Either pass real values with `--set`, or pre-create the issuer and CA secret outside the repo.
+Disabled by default. It is also skipped automatically when `route.host` matches `*.apps.*` (an OpenShift-owned domain already covered by the router's wildcard certificate); other hosts are unaffected. When `certManager.enabled=true` the chart renders a cert-manager `Certificate` (secret `<fullname>-tls`) for the Route host, and optionally an `Issuer`. The values in `values.yaml` (`example-ca-keypair`, `admin@example.com`, ...) are placeholders; no real certificates or keys live in this repo. Either pass real values with `--set`, or pre-create the issuer and CA secret outside the repo.
 
 Use an issuer that already exists (recommended):
 
