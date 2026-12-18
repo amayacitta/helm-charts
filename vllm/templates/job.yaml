@@ -8,7 +8,9 @@ metadata:
     {{- include "chart.metadataLabels" . | nindent 4 }}
 spec:
   backoffLimit: 3
-  ttlSecondsAfterFinished: 100
+  {{- with .Values.extraInit.modelDownload.downloadJob.ttlSecondsAfterFinished }}
+  ttlSecondsAfterFinished: {{ . }}
+  {{- end }}
   template:
    metadata:
      labels:

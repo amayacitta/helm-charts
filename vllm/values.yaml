@@ -307,6 +307,9 @@ extraInit:
       #     value: "meta-llama/Llama-2-7b"
     # Download job configuration (job that actually downloads the model)
     downloadJob:
+      # Seconds before a finished Job is garbage-collected. Leave unset under Argo CD,
+      # otherwise the deleted Job shows as OutOfSync and self-heal re-runs the download.
+      ttlSecondsAfterFinished: null
       # Command to execute
       command: ["/bin/bash"]
       # Arguments for the download job
