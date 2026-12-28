@@ -7,9 +7,18 @@ ENV PIP_NO_CACHE_DIR=1 \
 # Pick up Debian security fixes newer than the base image
 RUN apt-get update \
  && apt-get upgrade -y \
+ && apt-get install -y --no-install-recommends curl unzip \
  && rm -rf /var/lib/apt/lists/*
 
-RUN pip install "huggingface_hub>=0.34" hf_xet awscli
+# AWS CLI v2 (the pip awscli v1 pins a vulnerable docutils)
+RUN ARCH="$(uname -m)" \
+ && curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-${ARCH}.zip" -o /tmp/awscliv2.zip \
+ && unzip -q /tmp/awscliv2.zip -d /tmp \
+ && /tmp/aws/install \
+ && rm -rf /tmp/aws /tmp/awscliv2.zip \
+ && apt-get purge -y --auto-remove curl unzip
+
+RUN pip install "huggingface_hub>=0.34" hf_xet
 
 COPY download.sh /usr/local/bin/download.sh
 RUN chmod 0755 /usr/local/bin/download.sh
