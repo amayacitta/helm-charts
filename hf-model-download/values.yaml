@@ -96,6 +96,12 @@ job:
   # Delete the Job and its pod this long after it finishes
   ttlSecondsAfterFinished: 300
   restartPolicy: OnFailure
+  # Run the Job as an Argo CD sync hook so it is not tracked for sync status
+  # (avoids OutOfSync after ttlSecondsAfterFinished removes it) and is recreated on each sync
+  argocdHook:
+    enabled: false
+    hook: Sync
+    deletePolicy: BeforeHookCreation
 
 serviceAccount:
   create: true

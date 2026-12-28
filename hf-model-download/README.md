@@ -36,6 +36,8 @@ helm uninstall hf-model-download   # removes the PVC
 The chart is also published as an OCI artifact: `oci://ghcr.io/<owner>/helm-charts/hf-model-download`.
 A Job's pod template is immutable: after `helm upgrade`, delete the old Job (`kubectl delete job <release>-download`) so it is recreated.
 
+With Argo CD, set `job.argocdHook.enabled=true`: the Job becomes a `Sync` hook (`BeforeHookCreation`), so it is not reported as OutOfSync once `ttlSecondsAfterFinished` deletes it, and it is recreated cleanly on every sync.
+
 ## S3 upload
 
 - **Layout:** files land in `s3://<bucket>/<s3.path>/<model.id>/`, e.g. `models/Qwen/Qwen2.5-1.5B-Instruct/`, so several models can share a prefix (and `s3.delete` only affects that model). Set `s3.appendModelId=false` for the flat `<s3.path>/` layout.

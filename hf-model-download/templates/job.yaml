@@ -5,6 +5,13 @@ metadata:
   namespace: {{ .Release.Namespace }}
   labels:
     {{- include "chart.metadataLabels" . | nindent 4 }}
+  {{- with .Values.job.argocdHook }}
+  {{- if .enabled }}
+  annotations:
+    argocd.argoproj.io/hook: {{ .hook | quote }}
+    argocd.argoproj.io/hook-delete-policy: {{ .deletePolicy | quote }}
+  {{- end }}
+  {{- end }}
 spec:
   backoffLimit: {{ .Values.job.backoffLimit }}
   {{- if .Values.job.activeDeadlineSeconds }}
