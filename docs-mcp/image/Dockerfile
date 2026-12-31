@@ -8,6 +8,8 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /docs-mcp .
 FROM node:22-bookworm-slim
 # Pick up Debian security fixes newer than the base image, and replace the npm
 # bundled with Node (its vendored tar/cross-spawn/etc. lag behind) with npm 12.
+# A new value stops the cached layer being reused, so the latest fixes are installed
+ARG APT_REFRESH
 RUN apt-get update \
  && apt-get upgrade -y \
  && apt-get install -y --no-install-recommends git ca-certificates \

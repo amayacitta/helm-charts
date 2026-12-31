@@ -5,6 +5,8 @@ ENV PIP_NO_CACHE_DIR=1 \
     HF_HUB_DISABLE_TELEMETRY=1
 
 # Pick up Debian security fixes newer than the base image
+# A new value stops the cached layer being reused, so the latest fixes are installed
+ARG APT_REFRESH
 RUN apt-get update \
  && apt-get upgrade -y \
  && apt-get install -y --no-install-recommends curl unzip \
