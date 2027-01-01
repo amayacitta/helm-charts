@@ -16,7 +16,7 @@ A Go [MCP](https://modelcontextprotocol.io) server (streamable HTTP, `/mcp`) tha
 | NetBox / React Flow | `json_inspect` (explain any JSON), `netbox_to_reactflow` (NetBox devices + cables, inline or from file, to `{nodes, edges}`, optionally written to e.g. `docs/src/data/topology.json`), `reactflow_validate` |
 | Docs | `docs_list_pages` (front matter overview) |
 
-Typical agent flow: query NetBox MCP, pass the JSON to `netbox_to_reactflow` with `output_path`, `reactflow_validate`, edit the `.md`/`.mdx`, `git_branch create`, `npm_install`, `docusaurus_build`, `git_commit`, `git_push`, `gitlab_create_mr` (or `github_create_pr`), then `gitlab_pipelines` / `gitlab_job_log` to check CI. There is deliberately no merge tool: a human merges.
+Typical agent flow: query NetBox MCP, pass the JSON to `netbox_to_reactflow` with `output_path`, `reactflow_validate`, edit the `.md`/`.mdx`, `git_branch create`, `npm_install`, `docusaurus_build`, `git_commit`, `git_push`, `gitlab_create_mr` (or `github_create_pr`), then `gitlab_pipelines` / `gitlab_job_log` to check CI. There is deliberately no merge tool: a human merges. `gitlab_create_mr` accepts `reviewers` (a list of usernames) so they are notified.
 
 ## Auth
 

@@ -29,6 +29,7 @@ type mrCreateIn struct {
 	Squash       bool     `json:"squash,omitempty"`
 	RemoveSource bool     `json:"remove_source_branch,omitempty"`
 	Labels       []string `json:"labels,omitempty"`
+	Reviewers    []string `json:"reviewers,omitempty" jsonschema:"GitLab usernames to request a review from"`
 }
 type mrListIn struct {
 	Repo         string `json:"repo,omitempty"`
@@ -85,8 +86,8 @@ func registerGitLab(s *mcp.Server, sb *Sandbox, cfg Config) {
 		out, err := sb.Run(ctx, dir, 30*time.Second, false, "git", "rev-parse", "--abbrev-ref", "HEAD")
 		return strings.TrimSpace(out), err
 	}
-	// call performs an authenticated GitLab API request; sub is relative to /projects/:id.
-	call := func(ctx context.Context, p *glProject, method, sub string, body any, out any) error {
+	// request performs an authenticated GitLab API request; path is relative to the API root.
+	request := func(ctx context.Context, p *glProject, method, path string, body any, out any) error {
 		if sb.GitToken == "" {
 			return fmt.Errorf("no GIT_TOKEN configured")
 		}
@@ -95,7 +96,7 @@ func registerGitLab(s *mcp.Server, sb *Sandbox, cfg Config) {
 			b, _ := json.Marshal(body)
 			rd = bytes.NewReader(b)
 		}
-		req, err := http.NewRequestWithContext(ctx, method, p.api+"/projects/"+url.PathEscape(p.path)+sub, rd)
+		req, err := http.NewRequestWithContext(ctx, method, p.api+path, rd)
 		if err != nil {
 			return err
 		}
@@ -119,6 +120,27 @@ func registerGitLab(s *mcp.Server, sb *Sandbox, cfg Config) {
 		}
 		return json.Unmarshal(raw, out)
 	}
+	// call is request with sub relative to /projects/:id.
+	call := func(ctx context.Context, p *glProject, method, sub string, body any, out any) error {
+		return request(ctx, p, method, "/projects/"+url.PathEscape(p.path)+sub, body, out)
+	}
+	userIDs := func(ctx context.Context, p *glProject, names []string) ([]int, error) {
+		var ids []int
+		for _, name := range names {
+			name = strings.TrimPrefix(strings.TrimSpace(name), "@")
+			var users []struct {
+				ID int `json:"id"`
+			}
+			if err := request(ctx, p, "GET", "/users?username="+url.QueryEscape(name), nil, &users); err != nil {
+				return nil, err
+			}
+			if len(users) == 0 {
+				return nil, fmt.Errorf("gitlab: no user with username %q", name)
+			}
+			ids = append(ids, users[0].ID)
+		}
+		return ids, nil
+	}
 
 	type mr struct {
 		IID          int    `json:"iid"`
@@ -130,7 +152,10 @@ func registerGitLab(s *mcp.Server, sb *Sandbox, cfg Config) {
 		MergeStatus  string `json:"detailed_merge_status"`
 		HasConflicts bool   `json:"has_conflicts"`
 		Draft        bool   `json:"draft"`
-		Pipeline     *struct {
+		Reviewers    []struct {
+			Username string `json:"username"`
+		} `json:"reviewers"`
+		Pipeline *struct {
 			ID     int    `json:"id"`
 			Status string `json:"status"`
 			WebURL string `json:"web_url"`
@@ -168,11 +193,27 @@ func registerGitLab(s *mcp.Server, sb *Sandbox, cfg Config) {
 			if len(in.Labels) > 0 {
 				body["labels"] = strings.Join(in.Labels, ",")
 			}
+			if len(in.Reviewers) > 0 {
+				ids, err := userIDs(ctx, p, in.Reviewers)
+				if err != nil {
+					return nil, Result{}, err
+				}
+				body["reviewer_ids"] = ids
+			}
 			var m mr
 			if err := call(ctx, p, "POST", "/merge_requests", body, &m); err != nil {
 				return nil, Result{}, err
 			}
-			return text("created " + line(m))
+			out := "created " + line(m)
+			if len(in.Reviewers) > 0 {
+				// GitLab can drop reviewers without an error, so report what was actually set.
+				set := []string{}
+				for _, r := range m.Reviewers {
+					set = append(set, r.Username)
+				}
+				out += fmt.Sprintf("\nreviewers set: %s (requested: %s)", strings.Join(set, ", "), strings.Join(in.Reviewers, ", "))
+			}
+			return text(out)
 		})
 
 	mcp.AddTool(s, &mcp.Tool{Name: "gitlab_list_mrs", Description: "List merge requests for the repository."},

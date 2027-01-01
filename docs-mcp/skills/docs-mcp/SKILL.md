@@ -27,7 +27,7 @@ Work on a Docusaurus docs site through the docs-mcp MCP server. The server keeps
 5. **Build.** `npm_install` (once per checkout or after dependency changes), then `docusaurus_build`. Broken links, MDX errors and bad imports fail the build. Fix and rebuild until it passes. Builds are slow and memory hungry; do not retry blindly, read the error first.
 6. **Review.** `git_status` and `git_diff` to confirm only intended files changed. Use `git_restore` for accidental edits.
 7. **Commit and push.** `git_commit` with a concise message (match the repo's history via `git_log`), then `git_push`.
-8. **Open the request.** `gitlab_create_mr` or `github_create_pr`, with a short summary of what changed and why.
+8. **Open the request.** `gitlab_create_mr` or `github_create_pr`, with a short summary of what changed and why. For `gitlab_create_mr`, pass `reviewers` (GitLab usernames) when the user has named who should review, and check the reply shows they were set.
 9. **Check CI.** `gitlab_pipelines` for the branch; if a job fails, `gitlab_job_log` to find out why, fix, push again. `gitlab_get_mr` shows mergeability and conflicts. If the branch is behind, `git_fetch` then `git_merge` the base branch.
 
 ## Verify before you report
