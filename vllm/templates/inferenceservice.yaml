@@ -5,7 +5,10 @@ metadata:
   name: {{ default .Release.Name .Values.kserve.name | quote }}
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "chart.metadataLabels" . | nindent 4 }}
+    {{- /* no helm.sh/chart: KServe copies these labels to the pods, so every chart bump would roll out a new revision */}}
+    app.kubernetes.io/version: {{ .Values.image.tag | quote }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    {{- include "chart.labels" . | nindent 4 }}
     {{- with .Values.kserve.labels }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
