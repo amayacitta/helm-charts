@@ -1,7 +1,7 @@
 {{/*
 Selector labels (stable name and instance only)
 */}}
-{{- define "chart.selectorLabels" -}}
+{{- define "hfdl.selectorLabels" -}}
 app.kubernetes.io/name: {{ .Chart.Name }}
 app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
@@ -9,17 +9,17 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{/*
 Metadata labels: standard + user supplied (never used in selectors)
 */}}
-{{- define "chart.metadataLabels" -}}
+{{- define "hfdl.metadataLabels" -}}
 app.kubernetes.io/version: {{ .Values.image.tag | quote }}
 app.kubernetes.io/managed-by: {{ .Release.Service }}
 helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | trunc 63 | trimSuffix "-" }}
-{{ include "chart.selectorLabels" . }}
+{{ include "hfdl.selectorLabels" . }}
 {{- with .Values.labels }}
 {{ toYaml (omit . "app.kubernetes.io/name" "app.kubernetes.io/instance") }}
 {{- end }}
 {{- end }}
 
-{{- define "chart.serviceAccountName" -}}
+{{- define "hfdl.serviceAccountName" -}}
 {{-   if .Values.serviceAccount.create }}
 {{-     default .Release.Name .Values.serviceAccount.name }}
 {{-   else }}
@@ -27,7 +27,7 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | 
 {{-   end }}
 {{- end }}
 
-{{- define "chart.pvcName" -}}
+{{- define "hfdl.pvcName" -}}
 {{- default (printf "%s-storage-claim" .Release.Name) .Values.persistence.existingClaim -}}
 {{- end }}
 
@@ -37,11 +37,11 @@ Downloader environment: all inputs are passed as env vars to image/download.sh
 {{/*
 Model directory relative to /data; defaults to model.id.
 */}}
-{{- define "chart.localDir" -}}
+{{- define "hfdl.localDir" -}}
 {{- trimPrefix "/" (default .Values.model.id .Values.model.localDir) -}}
 {{- end }}
 
-{{- define "chart.env" -}}
+{{- define "hfdl.env" -}}
 - name: MODEL_ID
   value: {{ required "Value 'model.id' must be defined !" .Values.model.id | quote }}
 - name: REPO_TYPE
@@ -59,7 +59,7 @@ Model directory relative to /data; defaults to model.id.
   value: {{ join "," . | quote }}
 {{- end }}
 - name: LOCAL_DIR
-  value: {{ printf "/data/%s" (include "chart.localDir" .) | quote }}
+  value: {{ printf "/data/%s" (include "hfdl.localDir" .) | quote }}
 - name: HF_XET_HIGH_PERFORMANCE
   value: {{ ternary "1" "0" .Values.model.fastTransfer | quote }}
 - name: HOME
@@ -100,7 +100,7 @@ Model directory relative to /data; defaults to model.id.
   value: {{ .Values.s3.requestChecksumCalculation | quote }}
 - name: AWS_RESPONSE_CHECKSUM_VALIDATION
   value: {{ .Values.s3.responseChecksumValidation | quote }}
-{{- if include "chart.s3CaEnabled" . }}
+{{- if include "hfdl.s3CaEnabled" . }}
 - name: AWS_CA_BUNDLE
   value: {{ printf "/etc/s3-ca/%s" (.Values.s3.tls.caBundle.key | default "ca.crt") | quote }}
 {{- end }}
@@ -117,11 +117,11 @@ Model directory relative to /data; defaults to model.id.
 {{/*
 S3 custom CA helpers. Source precedence: existingSecret, existingConfigMap, inline cert.
 */}}
-{{- define "chart.s3CaEnabled" -}}
+{{- define "hfdl.s3CaEnabled" -}}
 {{- $ca := .Values.s3.tls.caBundle | default dict -}}
 {{- if and .Values.s3.enabled (or $ca.cert $ca.existingConfigMap $ca.existingSecret) -}}true{{- end -}}
 {{- end }}
 
-{{- define "chart.s3CaConfigMapName" -}}
+{{- define "hfdl.s3CaConfigMapName" -}}
 {{- printf "%s-s3-ca" .Release.Name -}}
 {{- end }}

@@ -4,7 +4,7 @@ metadata:
   name: "{{ .Release.Name }}-download"
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "chart.metadataLabels" . | nindent 4 }}
+    {{- include "hfdl.metadataLabels" . | nindent 4 }}
   {{- with .Values.job.argocdHook }}
   {{- if .enabled }}
   annotations:
@@ -23,13 +23,13 @@ spec:
   template:
     metadata:
       labels:
-        {{- include "chart.metadataLabels" . | nindent 8 }}
+        {{- include "hfdl.metadataLabels" . | nindent 8 }}
       {{- with .Values.podAnnotations }}
       annotations:
         {{- toYaml . | nindent 8 }}
       {{- end }}
     spec:
-      serviceAccountName: {{ include "chart.serviceAccountName" . }}
+      serviceAccountName: {{ include "hfdl.serviceAccountName" . }}
       automountServiceAccountToken: false
       restartPolicy: {{ .Values.job.restartPolicy }}
       {{- with .Values.priorityClassName }}
@@ -64,7 +64,7 @@ spec:
             - sh
             - -c
             - |
-              mkdir -p /data/{{ include "chart.localDir" . }}
+              mkdir -p /data/{{ include "hfdl.localDir" . }}
               chown -R {{ .Values.volumePermissions.uid }}:{{ .Values.volumePermissions.gid }} /data
               chmod -R ug+rwX /data
           securityContext:
@@ -89,7 +89,7 @@ spec:
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           env:
-            {{- include "chart.env" . | nindent 12 }}
+            {{- include "hfdl.env" . | nindent 12 }}
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
@@ -100,7 +100,7 @@ spec:
           volumeMounts:
             - name: storage
               mountPath: /data
-            {{- if include "chart.s3CaEnabled" . }}
+            {{- if include "hfdl.s3CaEnabled" . }}
             - name: s3-ca
               mountPath: /etc/s3-ca
               readOnly: true
@@ -111,11 +111,11 @@ spec:
         - name: storage
           {{- if .Values.persistence.enabled }}
           persistentVolumeClaim:
-            claimName: {{ include "chart.pvcName" . | quote }}
+            claimName: {{ include "hfdl.pvcName" . | quote }}
           {{- else }}
           emptyDir: {}
           {{- end }}
-        {{- if include "chart.s3CaEnabled" . }}
+        {{- if include "hfdl.s3CaEnabled" . }}
         {{- $ca := .Values.s3.tls.caBundle }}
         - name: s3-ca
           {{- if $ca.existingSecret }}
@@ -123,6 +123,6 @@ spec:
             secretName: {{ $ca.existingSecret | quote }}
           {{- else }}
           configMap:
-            name: {{ default (include "chart.s3CaConfigMapName" .) $ca.existingConfigMap | quote }}
+            name: {{ default (include "hfdl.s3CaConfigMapName" .) $ca.existingConfigMap | quote }}
           {{- end }}
         {{- end }}

@@ -1,4 +1,4 @@
-Downloading {{ .Values.model.id }} to PVC {{ if .Values.persistence.enabled }}{{ include "chart.pvcName" . }}{{ else }}(emptyDir){{ end }}.
+Downloading {{ .Values.model.id }} to PVC {{ if .Values.persistence.enabled }}{{ include "hfdl.pvcName" . }}{{ else }}(emptyDir){{ end }}.
 
 Follow progress:
   kubectl -n {{ .Release.Namespace }} logs -f job/{{ .Release.Name }}-download
