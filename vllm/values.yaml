@@ -226,6 +226,10 @@ kserve:
   labels: {}
   annotations: {}
 
+# Name of the vLLM container in the Deployment (KServe mode always uses kserve-container).
+# CPU pinning policies can match on it, e.g. NRI balloons
+containerName: vllm
+
 # Number of replicas
 replicaCount: 1
 

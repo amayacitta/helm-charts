@@ -108,6 +108,8 @@ gpuModels:                     # optional: only these GPU types
 
 For CPU, set `enableGPU: false` and use the CPU image (`image.repository: vllm/vllm-openai-cpu`).
 
+If the cluster pins CPUs by container name (for example the NRI balloons policy), `containerName` changes it from the default `vllm`.
+
 ## Storage
 
 The model volume is mounted at `/data`. The default size is 50Gi, so raise `persistence.size` for larger models. The volume is kept on `helm uninstall` unless `persistence.keepOnUninstall` is `false`.
