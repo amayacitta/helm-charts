@@ -217,6 +217,9 @@ kserve:
   scaleToZeroRetention: "30m"
   # Request timeout in seconds; cluster default when null
   timeout: null
+  # Extra hostname for the model, on top of the KServe URL, e.g. "llm.apps.example.com".
+  # Creates a Knative DomainMapping and a cluster-scoped ClusterDomainClaim; DNS must point at the ingress
+  customDomain: ""
   # Knative rejects runtimeClassName unless kubernetes.podspec-runtimeclassname is enabled
   runtimeClassName: ""
   # Extra InferenceService labels (also set on the pods) and annotations

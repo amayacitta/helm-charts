@@ -1,52 +1,132 @@
 # vLLM Helm chart
 
-Deploys a vLLM OpenAI-compatible inference server (NVIDIA GPU or CPU) on Kubernetes / OpenShift.
+Deploys an OpenAI-compatible [vLLM](https://docs.vllm.ai) inference server on Kubernetes or OpenShift, on NVIDIA GPUs or CPU.
+
+- Runs as a Deployment, or as a KServe `InferenceService` that scales to zero when idle
+- Gets the model from Hugging Face, S3 or a pre-populated volume
+- Can be exposed with an OpenShift Route or an Istio VirtualService
 
 ## Prerequisites
 
-- Kubernetes >= 1.25
-- For GPU use: the NVIDIA GPU Operator (the pod uses `runtimeClassName: nvidia`)
-- A StorageClass that can provision a PVC large enough to hold the model (`persistence.size`)
-- Optional: the OpenShift Route API (`route.enabled`), Istio CRDs (`istio.enabled`) or KServe with Knative (`kserve.enabled`, see below)
+- Kubernetes 1.25 or later
+- A StorageClass that can provide a volume large enough for the model
+- For GPUs: the NVIDIA GPU Operator (the Deployment uses `runtimeClassName: nvidia`)
+- Only if you use them: the OpenShift Route API, Istio, or KServe with Knative
 
-## Configuration
+## Quick start
 
-Defaults live in `values.yaml`. Put your settings in your own file and pass it with `--values`; only include what you change.
+Create a values file with the model you want. Only include what you change; defaults are in [`values.yaml`](values.yaml).
 
 ```yaml
 # my-values.yaml
-gpuModels:                 # optional: restrict to GPU product labels, see
-  - NVIDIA-A100-SXM4-80GB  #   oc get node -o yaml | grep "nvidia.com/gpu.product:"
+model:
+  id: Qwen/Qwen2.5-1.5B-Instruct
+```
+
+```bash
+helm upgrade --install <release> oci://ghcr.io/amayacitta/helm-charts/vllm \
+  --namespace <namespace> --create-namespace --values my-values.yaml
+```
+
+The model is downloaded from Hugging Face on first start, which can take a while. Follow it, then try the API:
+
+```bash
+kubectl -n <namespace> logs deploy/<release> -f
+kubectl -n <namespace> port-forward svc/<release>-service 8000:80
+curl http://localhost:8000/v1/models
+```
+
+## Choosing the model
+
+### With `model.id` (recommended)
+
+Set `model.id` and the chart builds the `vllm serve` command and the download paths from it.
+
+```yaml
+model:
+  id: RedHatAI/Qwen3-Coder-Next-NVFP4
+  servedName: Qwen3-Coder-Next    # optional
+  extraArgs:                      # optional "vllm serve" flags
+    - --enable-auto-tool-choice
+    - --tool-call-parser
+    - qwen3_coder
+```
+
+| Setting | Value used |
+|---|---|
+| Model name in the API | `model.servedName`, or the part of the ID after the `/` |
+| Model vLLM loads | `/data/<id>` with S3 download on, otherwise `<id>` from Hugging Face |
+| S3 folder | `<model.s3Prefix>/<id>/` (`s3Prefix` defaults to `models`) |
+| Listener | `--host 0.0.0.0 --port <containerPort>` |
+
+While `model.id` is set, `image.command`, `extraInit.modelDownload.modelId` and `extraInit.s3modelpath` are ignored.
+
+### With your own command
+
+Leave `model.id` empty to control the whole command through `image.command`. Lists are replaced, not merged, so include every argument:
+
+```yaml
+image:
+  command:
+    - vllm
+    - serve
+    - /data/Qwen/Qwen2.5-1.5B-Instruct    # path under /data, or a Hugging Face ID
+    - --served-model-name
+    - qwen2.5-1.5b-instruct
+    - --host
+    - "0.0.0.0"
+    - --port
+    - "8000"                              # must match containerPort
+```
+
+With S3 download, also set these so that all three point at the same model:
+
+```yaml
+extraInit:
+  s3modelpath: models/Qwen/Qwen2.5-1.5B-Instruct/    # folder in the bucket
+  modelDownload:
+    modelId: Qwen/Qwen2.5-1.5B-Instruct              # synced into /data/<modelId>
+```
+
+## Resources and scheduling
+
+The default is one GPU. For more, set both request and limit, and tell vLLM to use them:
+
+```yaml
 resources:
   requests:
     nvidia.com/gpu: 2
   limits:
     nvidia.com/gpu: 2
-image:
-  command:                 # lists are replaced, not merged, so repeat the whole command
-    - vllm
-    - serve
-    - /data/Qwen/Qwen2.5-1.5B-Instruct          # model path or ID, see "Model source" below
+model:
+  extraArgs:
     - --tensor-parallel-size
     - "2"
-    - --host
-    - "0.0.0.0"
-    - --port
-    - "8000"
+gpuModels:                     # optional: only these GPU types
+  - NVIDIA-A100-SXM4-80GB      # label nvidia.com/gpu.product on the node
 ```
 
-### Just the model name
+For CPU, set `enableGPU: false` and use the CPU image (`image.repository: vllm/vllm-openai-cpu`).
 
-Set `model.id` and the chart works out everything else about the model:
+## Storage
+
+The model volume is mounted at `/data`. The default size is 50Gi, so raise `persistence.size` for larger models. The volume is kept on `helm uninstall` unless `persistence.keepOnUninstall` is `false`.
+
+To use a volume that already holds the model, set `persistence.existingClaim`, put the files in `/data/<id>`, leave `model.id` empty and point [your own command](#with-your-own-command) at that folder. (`model.id` without S3 download would fetch from Hugging Face.)
+
+## Download from S3
+
+A Job copies the model from S3 to the volume, and an init container holds vLLM back until the copy is complete. The model must already be in the bucket, in the layout the [`hf-model-download`](../hf-model-download) chart uploads. An empty folder copies nothing and vLLM fails to start.
+
+Create the credentials Secret:
+
+```bash
+kubectl -n <namespace> create secret generic s3-secret \
+  --from-literal=S3_ACCESS_KEY="<access-key-id>" \
+  --from-literal=S3_SECRET_KEY="<secret-access-key>"
+```
 
 ```yaml
-model:
-  id: RedHatAI/Qwen3-Coder-Next-NVFP4
-  servedName: Qwen3-Coder-Next    # optional, defaults to Qwen3-Coder-Next-NVFP4
-  extraArgs:                      # optional tuning flags for "vllm serve"
-    - --tool-call-parser
-    - qwen3_coder
-    - --enable-auto-tool-choice
 extraInit:
   modelDownload:
     enabled: true
@@ -54,87 +134,43 @@ extraInit:
     bucketName: ai-model-cache
 ```
 
-| Derived from `model.id` | Value |
-|---|---|
-| S3 folder | `<model.s3Prefix>/<id>/` (prefix default `models`) |
-| Local folder | `/data/<id>` |
-| vLLM model | `/data/<id>` with S3 download on, otherwise `<id>` from Hugging Face |
-| API model name | `model.servedName`, or the part after the `/` |
-| Listener | `--host 0.0.0.0 --port <containerPort>` |
+Watch the copy with `kubectl -n <namespace> get jobs`, then `kubectl -n <namespace> logs job/<job-name> -f`. The name starts `<release>-init-vllm`, with a hash added when `model.id` is set, so that changing the model creates a new Job.
 
-- `image.command`, `extraInit.modelDownload.modelId` and `extraInit.s3modelpath` are ignored while `model.id` is set.
-- The download Job is named `<release>-init-vllm-<hash>`, so changing the model creates a new Job instead of failing on the old one.
-- The model must already be in the bucket. If the S3 folder is empty the download copies nothing and vLLM fails to start.
+### Private or self-signed CA
 
-### Model source
-
-The settings below apply when `model.id` is empty.
-
-The model volume is mounted at `/data`, which is also the container's working directory. `image.command` takes the model location (default `/data/Qwen/Qwen2.5-1.5B-Instruct`), which is `/data/<model ID>` for the S3 and pre-populated volume sources. Use a plain Hugging Face model ID (e.g. `Qwen/Qwen2.5-1.5B-Instruct`) to have vLLM download it into `HF_HOME` (`/data/.cache/huggingface`) at startup:
-
-- **S3 (recommended):** enable `extraInit.modelDownload` (see below). The S3 path is synced into `/data/<modelId>`.
-- **Pre-populated volume:** put the model files in `/data/<model ID>` on the PVC (`persistence.existingClaim`).
-- **Hugging Face:** set `image.command` to the model ID instead of a `/data/...` path; set `huggingface.enabled` for gated models.
-
-With S3, `extraInit.modelDownload.modelId` and the `/data/<model ID>` path in `image.command` must match, otherwise vLLM won't find the synced model.
-
-Notes:
-- `containerPort` and the `--port` argument in `image.command` must match. The probes use `containerPort` by default.
-- `image.env` is also a list. To add `VLLM_API_KEY`, repeat the default entries (`HOME`, `HF_HOME`, `XDG_CACHE_HOME`) and add the new one.
-- With a GPU or a `ReadWriteOnce` volume, the Deployment strategy defaults to `Recreate`. Override it with `deploymentStrategy`.
-
-## KServe and scale to zero
-
-Set `kserve.enabled=true` to deploy a KServe `InferenceService` (Serverless mode) in place of the Deployment. With `minReplicas: 0` the pod is removed when idle, which frees its GPU, and the next request starts it again.
+Give the chart the CA certificate in one of these ways:
 
 ```yaml
-kserve:
-  enabled: true
-  minReplicas: 0                 # 1 keeps it always running
-  maxReplicas: 1
-  scaleToZeroRetention: "30m"    # minimum time the pod is kept after traffic stops
+extraInit:
+  modelDownload:
+    tls:
+      caBundle:
+        cert: |                      # inline PEM, or --set-file ...caBundle.cert=ca.pem
+          -----BEGIN CERTIFICATE-----
+          ...
+        # existingConfigMap: my-ca   # or an existing ConfigMap
+        # existingSecret: my-ca      # or an existing Secret
+        key: ca.crt                  # file name within the ConfigMap or Secret
 ```
 
-Requirements:
+`tls.insecureSkipVerify: true` turns verification off instead. If you override the download or wait arguments, keep `${S3_CLI_ARGS:-}` in your `aws` commands.
 
-- KServe with Knative Serving.
-- These Knative feature flags (`config-features` in `knative-serving`): `kubernetes.podspec-init-containers`, `kubernetes.podspec-persistent-volume-claim` and `kubernetes.podspec-persistent-volume-write`. Also `kubernetes.podspec-nodeselector`, `-tolerations` or `-priorityclassname` if you use them.
-- Any labels your platform needs on the pods, in `kserve.labels`.
+## Authentication and secrets
 
-What changes in this mode:
+The chart does not create Secrets by default. Create them with your usual tool (External Secrets, CI and so on). `values.secrets` can create them for you, but puts them in plain text in your values file, so don't commit it.
 
-| Area | Behaviour |
-|---|---|
-| Resources not created | Deployment, Service, HPA, PodDisruptionBudget, Route and VirtualService. The `route`, `istio`, `autoscaling`, `replicaCount`, `servicePort`, `serviceName` and `deploymentStrategy` values are ignored. |
-| URL | Assigned by KServe: `oc get inferenceservice <release>`. Update any clients that used the Route or VirtualService host. |
-| GPU scheduling | `gpuModels` is ignored, use `nodeSelector`. `runtimeClassName` is only set if `kserve.runtimeClassName` is (Knative rejects it by default). |
-| Ports | Only `containerPort` is exposed, `extraPorts` is ignored. |
-| Updates | Knative starts the new revision before removing the old one, so changing a running model needs spare GPUs. |
-| First request | Waits for the pod to start and the model to load. Make sure client timeouts allow for it, and set `kserve.timeout` if the cluster default is too short. |
+### API key
 
-Keep `persistence.enabled=true`, otherwise the model is downloaded again after every scale to zero. With S3 download on, the Job only prefers the vLLM pod's node (there may be no pod), so on a multi-node cluster a `ReadWriteOnce` block volume can fail to attach. Shared storage such as NFS avoids this.
-
-## Secrets
-
-Inject your secrets using your preferred method (ESO, CI, etc.). There is also a lazy route using `values.secrets`; if you use it, do not commit your values file.
-
-### VLLM API key and Hugging Face token
+Without one, the API is open to anyone who can reach it.
 
 ```bash
-export VLLM_API_KEY=$(openssl rand -hex 32)
-export NAMESPACE=<namespace>
-export HF_TOKEN=<your-token>
-
-kubectl create namespace $NAMESPACE
-kubectl -n $NAMESPACE create secret generic vllm-api-keys --from-literal=api-key="$VLLM_API_KEY"
-kubectl -n $NAMESPACE create secret generic huggingface-token --from-literal=HF_TOKEN="$HF_TOKEN"
+kubectl -n <namespace> create secret generic vllm-api-keys \
+  --from-literal=api-key="$(openssl rand -hex 32)"
 ```
 
-Enable them in your values file (both are off by default):
+`image.env` is a list, so keep the default entries when you add the key:
 
 ```yaml
-huggingface:
-  enabled: true            # injects HF_TOKEN into vLLM and the model download containers
 image:
   env:
     - name: HOME
@@ -150,94 +186,96 @@ image:
           key: api-key
 ```
 
-### Optional S3 secret for model download
+Clients then send `Authorization: Bearer <key>`.
 
-The secret name is set by `extraInit.modelDownload.secretName` (default `s3-secret`).
-The secret holds only the credentials. Set the endpoint, bucket and path with `extraInit.modelDownload.endpointUrl`, `extraInit.modelDownload.bucketName` and `extraInit.s3modelpath`.
+### Hugging Face token
 
-```bash
-kubectl -n $NAMESPACE create secret generic s3-secret \
-  --from-literal=S3_ACCESS_KEY="<access-key-id>" \
-  --from-literal=S3_SECRET_KEY="<secret-access-key>"
-```
-
-### Private image registry (optional)
+Needed for gated models.
 
 ```bash
-oc -n $NAMESPACE create secret docker-registry registry-creds \
-  --docker-server=<registry> \
-  --docker-username=<user> \
-  --docker-password=<password>
+kubectl -n <namespace> create secret generic huggingface-token \
+  --from-literal=HF_TOKEN="<token>"
 ```
 
-Then reference it in your values file:
+```yaml
+huggingface:
+  enabled: true
+```
+
+### Private image registry
 
 ```yaml
 imagePullSecrets:
-  - name: registry-creds
+  - name: registry-creds    # a docker-registry Secret in the same namespace
 ```
 
-## Install
+## Exposing the API
 
-```bash
-helm upgrade --install --namespace=$NAMESPACE <release> . --values my-values.yaml
+Inside the cluster the API is at `http://<release>-service.<namespace>.svc`. For access from outside, enable one of:
+
+```yaml
+route:
+  enabled: true
+  host: ""                   # OpenShift generates one when empty
 ```
 
-The namespace must already exist, or add `--create-namespace`.
-
-### With S3 model download
-
-A Job syncs the contents of `s3://<bucket>/<path>` into `/data/<modelId>` (for the default, `/data/Qwen/Qwen2.5-1.5B-Instruct`; set via `extraInit.modelDownload.modelId`) and an init container in the vLLM pod waits until the sync has finished. The default `image.command` path points at that folder. Use a path pointing at the single model folder with a trailing slash, otherwise everything under the prefix is downloaded. The Job is scheduled onto the same node as the vLLM pod when the volume is `ReadWriteOnce`.
-
-```bash
-helm upgrade --install --namespace=$NAMESPACE <release> . \
-  --values my-values.yaml \
-  --set extraInit.modelDownload.enabled=true
+```yaml
+istio:
+  enabled: true
+  host: llm.apps.example.com
+  gateways: ["istio-system/<gateway>"]
 ```
 
-Set `extraInit.modelDownload.modelId` (default `Qwen/Qwen2.5-1.5B-Instruct`) to choose the local folder `/data/<modelId>` the files are synced into; keep it in line with the `/data/<model ID>` path in `image.command`.
+The VirtualService matches every path by default. Set `istio.pathPrefix` to serve under `/<prefix>/` instead; the prefix is removed before the request reaches vLLM. Leave `istio.removeAuthorizationHeader` off when vLLM checks the API key.
 
-Set `extraInit.s3modelpath=<path/in/bucket/>` (default `models/Qwen/Qwen2.5-1.5B-Instruct/`) to choose the model folder in the bucket. It is the downloader chart's `<s3.path>/<model.id>/` (see the `hf-model-download` chart, which uploads in this layout).
+## KServe and scale to zero
 
-#### Self-signed / private CA for S3
+With KServe enabled, the chart creates an `InferenceService` (Serverless mode) instead of a Deployment. With `minReplicas: 0`, the pod is removed when idle, freeing its GPU, and the next request starts it again.
 
-Trust a custom CA (mounted at `/etc/s3-ca`, exposed as `AWS_CA_BUNDLE` in both the init container and the Job):
-
-```bash
-# Inline PEM (chart creates a ConfigMap)
---set-file extraInit.modelDownload.tls.caBundle.cert=ca.pem
-
-# Or reference an existing ConfigMap / Secret
---set extraInit.modelDownload.tls.caBundle.existingConfigMap=my-ca --set extraInit.modelDownload.tls.caBundle.key=ca.crt
---set extraInit.modelDownload.tls.caBundle.existingSecret=my-ca
+```yaml
+kserve:
+  enabled: true
+  minReplicas: 0                 # 1 keeps it always running
+  maxReplicas: 1
+  scaleToZeroRetention: "30m"    # minimum time the pod is kept after traffic stops
 ```
 
-Or skip certificate verification entirely (insecure; takes precedence over the CA):
+### Requirements
 
-```bash
---set extraInit.modelDownload.tls.insecureSkipVerify=true
+- KServe with Knative Serving
+- Knative feature flags in `config-features`: `kubernetes.podspec-init-containers`, `kubernetes.podspec-persistent-volume-claim` and `kubernetes.podspec-persistent-volume-write`, plus `kubernetes.podspec-nodeselector`, `-tolerations` or `-priorityclassname` if you use those settings
+- Any labels your platform needs on the pods, set in `kserve.labels`
+
+### Differences from a Deployment
+
+| Area | Behaviour |
+|---|---|
+| Ignored settings | `route`, `istio`, `autoscaling`, `replicaCount`, `servicePort`, `serviceName`, `deploymentStrategy`, `extraPorts` |
+| URL | Assigned by KServe: `kubectl -n <namespace> get inferenceservice` |
+| GPU scheduling | `gpuModels` is ignored, use `nodeSelector`. `runtimeClassName` is only set through `kserve.runtimeClassName` |
+| Updates | The new version starts before the old one stops, so changing a running model needs spare GPUs |
+| First request | Waits for the model to load. Allow for this in client timeouts, and raise `kserve.timeout` if needed |
+
+Keep `persistence.enabled: true`, or the model is downloaded again after every scale to zero. With S3 download on a multi-node cluster, prefer shared storage such as NFS: a `ReadWriteOnce` block volume can fail to attach if the Job and pod land on different nodes.
+
+### Custom hostname
+
+To serve the model on your own hostname as well as the KServe URL:
+
+```yaml
+kserve:
+  enabled: true
+  customDomain: llm.apps.example.com
 ```
 
-This sets `S3_CLI_ARGS=--no-verify-ssl`. If you override `waitContainer.args` or `downloadJob.args`, keep `${S3_CLI_ARGS:-}` in your `aws` commands.
+This creates a Knative `DomainMapping` and a `ClusterDomainClaim`. The claim is cluster-scoped, so whoever installs the chart (for example Argo CD) needs permission to create it. The hostname must resolve to the Knative ingress, and TLS for it is left to the cluster.
 
-## Verify
+## Troubleshooting
 
-```bash
-oc -n $NAMESPACE get pods
-oc -n $NAMESPACE logs deploy/<release> -f
-
-# Through the Route or VirtualService host
-curl -H "Authorization: Bearer $VLLM_API_KEY" https://<host>/v1/models
-```
-
-The model may take a while to download. For a Hugging Face download, monitor it with:
-
-```bash
-while true; do
-  date '+%H:%M:%S'
-  kubectl exec -n $NAMESPACE deploy/<release> -- du -sh /data
-  sleep 10
-done
-```
-
-For an S3 download, watch the Job instead: `kubectl -n $NAMESPACE logs job/<release>-init-vllm -f` (with `model.id` the name ends in a hash, see `kubectl get jobs`).
+| Symptom | Check |
+|---|---|
+| Pod stays `Pending` | Free GPUs, `gpuModels` or `nodeSelector`, and that the volume is bound |
+| Pod waits in `wait-download-model` | The download Job's logs, the S3 Secret and the endpoint |
+| vLLM can't find the model | The S3 folder isn't empty, and the paths match if you use your own command |
+| Restarts while loading | Loading takes longer than the startup probe allows (30 minutes by default) |
+| `401` from the API | The `Authorization` header is missing, wrong or stripped by the mesh |
