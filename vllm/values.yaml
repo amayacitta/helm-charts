@@ -186,6 +186,29 @@ istio:
 # Additional ports configuration
 extraPorts: []
 
+# KServe (serverless) mode: deploys an InferenceService, which can scale to zero when idle, instead of
+# the Deployment, Service, HPA, PodDisruptionBudget, Route and VirtualService. Requires KServe with Knative.
+# Knative must allow init containers and PVCs (with write access), see the README.
+kserve:
+  enabled: false
+  # InferenceService name; defaults to the release name
+  name: ""
+  # 0 removes the pod when idle; the next request starts it again
+  minReplicas: 0
+  maxReplicas: 1
+  # Knative autoscaling metric (concurrency, rps) and target; target is the KServe default when null
+  scaleMetric: concurrency
+  scaleTarget: null
+  # Minimum time the last pod is kept after traffic stops before scaling to zero
+  scaleToZeroRetention: "30m"
+  # Request timeout in seconds; cluster default when null
+  timeout: null
+  # Knative rejects runtimeClassName unless kubernetes.podspec-runtimeclassname is enabled
+  runtimeClassName: ""
+  # Extra InferenceService labels (also set on the pods) and annotations
+  labels: {}
+  annotations: {}
+
 # Number of replicas
 replicaCount: 1
 

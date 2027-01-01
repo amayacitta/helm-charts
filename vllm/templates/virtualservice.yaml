@@ -1,3 +1,4 @@
+{{- if not .Values.kserve.enabled }}
 {{- if .Values.istio.enabled }}
 {{- $host := default .Values.route.host .Values.istio.host }}
 {{- $prefix := .Values.istio.pathPrefix }}
@@ -47,4 +48,5 @@ spec:
             host: {{ default (printf "%s.%s.svc.cluster.local" (include "chart.service-name" .) .Release.Namespace) .Values.istio.destinationHost | quote }}
             port:
               number: {{ include "chart.service-port" . }}
+{{- end }}
 {{- end }}

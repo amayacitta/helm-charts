@@ -7,7 +7,7 @@ Deploys a vLLM OpenAI-compatible inference server (NVIDIA GPU or CPU) on Kuberne
 - Kubernetes >= 1.25
 - For GPU use: the NVIDIA GPU Operator (the pod uses `runtimeClassName: nvidia`)
 - A StorageClass that can provision a PVC large enough to hold the model (`persistence.size`)
-- Optional: the OpenShift Route API (`route.enabled`) or Istio CRDs (`istio.enabled`)
+- Optional: the OpenShift Route API (`route.enabled`), Istio CRDs (`istio.enabled`) or KServe with Knative (`kserve.enabled`, see below)
 
 ## Configuration
 
@@ -49,6 +49,37 @@ Notes:
 - `containerPort` and the `--port` argument in `image.command` must match. The probes use `containerPort` by default.
 - `image.env` is also a list. To add `VLLM_API_KEY`, repeat the default entries (`HOME`, `HF_HOME`, `XDG_CACHE_HOME`) and add the new one.
 - With a GPU or a `ReadWriteOnce` volume, the Deployment strategy defaults to `Recreate`. Override it with `deploymentStrategy`.
+
+## KServe and scale to zero
+
+Set `kserve.enabled=true` to deploy a KServe `InferenceService` (Serverless mode) in place of the Deployment. With `minReplicas: 0` the pod is removed when idle, which frees its GPU, and the next request starts it again.
+
+```yaml
+kserve:
+  enabled: true
+  minReplicas: 0                 # 1 keeps it always running
+  maxReplicas: 1
+  scaleToZeroRetention: "30m"    # minimum time the pod is kept after traffic stops
+```
+
+Requirements:
+
+- KServe with Knative Serving.
+- These Knative feature flags (`config-features` in `knative-serving`): `kubernetes.podspec-init-containers`, `kubernetes.podspec-persistent-volume-claim` and `kubernetes.podspec-persistent-volume-write`. Also `kubernetes.podspec-nodeselector`, `-tolerations` or `-priorityclassname` if you use them.
+- Any labels your platform needs on the pods, in `kserve.labels`.
+
+What changes in this mode:
+
+| Area | Behaviour |
+|---|---|
+| Resources not created | Deployment, Service, HPA, PodDisruptionBudget, Route and VirtualService. The `route`, `istio`, `autoscaling`, `replicaCount`, `servicePort`, `serviceName` and `deploymentStrategy` values are ignored. |
+| URL | Assigned by KServe: `oc get inferenceservice <release>`. Update any clients that used the Route or VirtualService host. |
+| GPU scheduling | `gpuModels` is ignored, use `nodeSelector`. `runtimeClassName` is only set if `kserve.runtimeClassName` is (Knative rejects it by default). |
+| Ports | Only `containerPort` is exposed, `extraPorts` is ignored. |
+| Updates | Knative starts the new revision before removing the old one, so changing a running model needs spare GPUs. |
+| First request | Waits for the pod to start and the model to load. Make sure client timeouts allow for it, and set `kserve.timeout` if the cluster default is too short. |
+
+Keep `persistence.enabled=true`, otherwise the model is downloaded again after every scale to zero. With S3 download on, the Job only prefers the vLLM pod's node (there may be no pod), so on a multi-node cluster a `ReadWriteOnce` block volume can fail to attach. Shared storage such as NFS avoids this.
 
 ## Secrets
 

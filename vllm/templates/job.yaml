@@ -22,11 +22,22 @@ spec:
     {{- if and .Values.persistence.enabled (has "ReadWriteOnce" .Values.persistence.accessModes) }}
     affinity:
       podAffinity:
+        {{- if .Values.kserve.enabled }}
+        # Only preferred: there is no vLLM pod to join while scaled to zero
+        preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  {{- include "chart.selectorLabels" . | nindent 18 }}
+        {{- else }}
         requiredDuringSchedulingIgnoredDuringExecution:
           - topologyKey: kubernetes.io/hostname
             labelSelector:
               matchLabels:
                 {{- include "chart.selectorLabels" . | nindent 16 }}
+        {{- end }}
     {{- end }}
     serviceAccountName: {{ include "chart.serviceAccountName" . }}
     automountServiceAccountToken: false

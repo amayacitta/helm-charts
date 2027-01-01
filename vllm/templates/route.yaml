@@ -1,3 +1,4 @@
+{{- if not .Values.kserve.enabled }}
 {{- if .Values.route.enabled }}
 apiVersion: route.openshift.io/v1
 kind: Route
@@ -26,4 +27,5 @@ spec:
   tls:
     {{- toYaml . | nindent 4 }}
   {{- end }}
+{{- end }}
 {{- end }}

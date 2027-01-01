@@ -297,3 +297,108 @@ Define all metadata labels (standard + user supplied)
 {{ . }}
 {{- end }}
 {{- end }}
+
+{{/*
+vllm container securityContext (shared by the Deployment and the InferenceService)
+*/}}
+{{- define "chart.containerSecurityContext" }}
+          securityContext:
+            {{- if .Values.image.securityContext }}
+            {{- toYaml .Values.image.securityContext | nindent 12 }}
+            {{- else }}
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+            {{- with (include "chart.user" .) }}
+            {{- . | nindent 12 }}
+            {{- end }}
+            {{- end }}
+{{- end }}
+
+{{/*
+vllm container env and envFrom
+*/}}
+{{- define "chart.containerEnv" }}
+          {{- if or .Values.image.env .Values.huggingface.enabled }}
+          env:
+            {{- with .Values.image.env }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+            {{- include "chart.hfTokenEnv" . | nindent 12 }}
+          {{- else }}
+          env: []
+          {{- end }}
+          {{- if or .Values.externalConfigs .Values.configs }}
+          envFrom:
+            {{- if .Values.configs }}
+            - configMapRef:
+                name: "{{ .Release.Name }}-configs"
+            {{- end }}
+            {{- include "chart.externalConfigs" . | nindent 12 }}
+          {{- end }}
+{{- end }}
+
+{{/*
+Model download wait container and custom init containers
+*/}}
+{{- define "chart.initContainers" }}
+      {{- if and .Values.extraInit (or .Values.extraInit.modelDownload.enabled .Values.extraInit.initContainers) }}
+      initContainers:
+      {{- if .Values.extraInit.modelDownload.enabled }}
+      - name: wait-download-model
+        image: {{ .Values.extraInit.modelDownload.image.repository }}:{{ .Values.extraInit.modelDownload.image.tag }}
+        imagePullPolicy: {{ .Values.extraInit.modelDownload.image.pullPolicy }}
+        command: {{ .Values.extraInit.modelDownload.waitContainer.command | toJson }}
+        args:
+        {{- toYaml .Values.extraInit.modelDownload.waitContainer.args | nindent 10 }}
+        env:
+        {{- if .Values.extraInit.modelDownload.waitContainer.env }}
+        {{- toYaml .Values.extraInit.modelDownload.waitContainer.env | nindent 10 }}
+        {{- else }}
+        {{- include "chart.extraInitEnv" . | nindent 10 }}
+        {{- end }}
+        {{- include "chart.hfTokenEnv" . | nindent 10 }}
+        {{- include "chart.s3TlsEnv" . | nindent 10 }}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+              - ALL
+          seccompProfile:
+            type: RuntimeDefault
+        resources:
+          requests:
+            cpu: 200m
+            memory: 1Gi
+          limits:
+            cpu: 500m
+            memory: 2Gi
+        volumeMounts:
+        - name: dshm
+          mountPath: /dev/shm
+        - name: {{ .Release.Name }}-storage
+          mountPath: /data
+        {{- include "chart.s3TlsVolumeMount" . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.extraInit.initContainers }}
+      {{- toYaml . | nindent 6 }}
+      {{- end }}
+      {{- end }}
+{{- end }}
+
+{{/*
+Pod volumes
+*/}}
+{{- define "chart.volumes" }}
+        - name: dshm
+          emptyDir:
+            medium: Memory
+            sizeLimit: {{ .Values.shmSize }}
+        {{- include "chart.storageVolume" . | nindent 8 }}
+        {{- if .Values.extraInit.modelDownload.enabled }}
+        {{- include "chart.s3TlsVolume" . | nindent 8 }}
+        {{- end }}
+{{- end }}

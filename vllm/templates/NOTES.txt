@@ -1,5 +1,15 @@
 vLLM release {{ .Release.Name }} installed in namespace {{ .Release.Namespace }}.
 
+{{- if .Values.kserve.enabled }}
+
+KServe InferenceService (URL and readiness):
+  kubectl -n {{ .Release.Namespace }} get inferenceservice {{ default .Release.Name .Values.kserve.name }}
+
+Model loading can take many minutes; follow progress with:
+  kubectl -n {{ .Release.Namespace }} logs -l serving.kserve.io/inferenceservice={{ default .Release.Name .Values.kserve.name }} -c kserve-container -f
+
+{{- else }}
+
 Model loading can take many minutes; follow progress with:
   kubectl -n {{ .Release.Namespace }} logs deploy/{{ include "chart.deployment-name" . }} -f
 
@@ -11,6 +21,7 @@ OpenShift Route:
 
 Port-forward the API locally:
   kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "chart.service-name" . }} 8000:{{ include "chart.service-port" . }}
+{{- end }}
 {{- end }}
 
 Test:

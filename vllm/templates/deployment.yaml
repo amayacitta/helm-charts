@@ -1,3 +1,4 @@
+{{- if not .Values.kserve.enabled }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -47,38 +48,9 @@ spec:
             {{- toYaml . | nindent 10 }}
             {{- end }}
           {{- end }}
-          securityContext:
-            {{- if .Values.image.securityContext }}
-            {{- toYaml .Values.image.securityContext | nindent 12 }}
-            {{- else }}
-            allowPrivilegeEscalation: false
-            capabilities:
-              drop:
-                - ALL
-            seccompProfile:
-              type: RuntimeDefault
-            {{- with (include "chart.user" .) }}
-            {{- . | nindent 12 }}
-            {{- end }}
-            {{- end }}
+          {{- include "chart.containerSecurityContext" . }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
-          {{- if or .Values.image.env .Values.huggingface.enabled }}
-          env:
-            {{- with .Values.image.env }}
-            {{- toYaml . | nindent 12 }}
-            {{- end }}
-            {{- include "chart.hfTokenEnv" . | nindent 12 }}
-          {{- else }}
-          env: []
-          {{- end }}
-          {{- if or .Values.externalConfigs .Values.configs }}
-          envFrom:
-            {{- if .Values.configs }}
-            - configMapRef:
-                name: "{{ .Release.Name }}-configs"
-            {{- end }}
-            {{- include "chart.externalConfigs" . | nindent 12 }}
-          {{- end }}
+          {{- include "chart.containerEnv" . }}
           ports:
             - name: {{ include "chart.container-port-name" . }}
               containerPort: {{ include "chart.container-port" . }}
@@ -95,57 +67,9 @@ spec:
         {{- toYaml . | nindent 8 }}
         {{- end }}
 
-      {{- if and .Values.extraInit (or .Values.extraInit.modelDownload.enabled .Values.extraInit.initContainers) }}
-      initContainers:
-      {{- if .Values.extraInit.modelDownload.enabled }}
-      - name: wait-download-model
-        image: {{ .Values.extraInit.modelDownload.image.repository }}:{{ .Values.extraInit.modelDownload.image.tag }}
-        imagePullPolicy: {{ .Values.extraInit.modelDownload.image.pullPolicy }}
-        command: {{ .Values.extraInit.modelDownload.waitContainer.command | toJson }}
-        args:
-        {{- toYaml .Values.extraInit.modelDownload.waitContainer.args | nindent 10 }}
-        env:
-        {{- if .Values.extraInit.modelDownload.waitContainer.env }}
-        {{- toYaml .Values.extraInit.modelDownload.waitContainer.env | nindent 10 }}
-        {{- else }}
-        {{- include "chart.extraInitEnv" . | nindent 10 }}
-        {{- end }}
-        {{- include "chart.hfTokenEnv" . | nindent 10 }}
-        {{- include "chart.s3TlsEnv" . | nindent 10 }}
-        securityContext:
-          allowPrivilegeEscalation: false
-          capabilities:
-            drop:
-              - ALL
-          seccompProfile:
-            type: RuntimeDefault
-        resources:
-          requests:
-            cpu: 200m
-            memory: 1Gi
-          limits:
-            cpu: 500m
-            memory: 2Gi
-        volumeMounts:
-        - name: dshm
-          mountPath: /dev/shm
-        - name: {{ .Release.Name }}-storage
-          mountPath: /data
-        {{- include "chart.s3TlsVolumeMount" . | nindent 8 }}
-      {{- end }}
-      {{- with .Values.extraInit.initContainers }}
-      {{- toYaml . | nindent 6 }}
-      {{- end }}
-      {{- end }}
+      {{- include "chart.initContainers" . }}
       volumes:
-        - name: dshm
-          emptyDir:
-            medium: Memory
-            sizeLimit: {{ .Values.shmSize }}
-        {{- include "chart.storageVolume" . | nindent 8 }}
-        {{- if .Values.extraInit.modelDownload.enabled }}
-        {{- include "chart.s3TlsVolume" . | nindent 8 }}
-        {{- end }}
+        {{- include "chart.volumes" . }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
@@ -172,3 +96,4 @@ spec:
                     {{- toYaml . | nindent 20 }}
       {{- end }}
       {{- end }}
+{{- end }}

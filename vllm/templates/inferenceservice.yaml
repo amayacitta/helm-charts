@@ -1,0 +1,93 @@
+{{- if .Values.kserve.enabled }}
+apiVersion: serving.kserve.io/v1beta1
+kind: InferenceService
+metadata:
+  name: {{ default .Release.Name .Values.kserve.name | quote }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "chart.metadataLabels" . | nindent 4 }}
+    {{- with .Values.kserve.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  annotations:
+    serving.kserve.io/deploymentMode: Serverless
+    # Knative allows 10 minutes by default, too short for large models
+    serving.knative.dev/progress-deadline: "{{ .Values.progressDeadlineSeconds }}s"
+    {{- with .Values.kserve.scaleToZeroRetention }}
+    autoscaling.knative.dev/scale-to-zero-pod-retention-period: {{ . | quote }}
+    {{- end }}
+    {{- with .Values.kserve.annotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  predictor:
+    minReplicas: {{ .Values.kserve.minReplicas }}
+    maxReplicas: {{ .Values.kserve.maxReplicas }}
+    {{- with .Values.kserve.scaleMetric }}
+    scaleMetric: {{ . }}
+    {{- end }}
+    {{- if not (kindIs "invalid" .Values.kserve.scaleTarget) }}
+    scaleTarget: {{ .Values.kserve.scaleTarget }}
+    {{- end }}
+    {{- with .Values.kserve.timeout }}
+    timeout: {{ . }}
+    {{- end }}
+    {{- with .Values.podAnnotations }}
+    annotations:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+    serviceAccountName: {{ include "chart.serviceAccountName" . }}
+    automountServiceAccountToken: false
+    {{- with .Values.imagePullSecrets }}
+    imagePullSecrets:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+    {{- with .Values.priorityClassName }}
+    priorityClassName: {{ . | quote }}
+    {{- end }}
+    {{- with .Values.podSecurityContext }}
+    securityContext:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+    {{- with .Values.kserve.runtimeClassName }}
+    runtimeClassName: {{ . | quote }}
+    {{- end }}
+    containers:
+      {{- /* the shared helpers are indented for the Deployment, 2 deeper than needed here */}}
+      - name: kserve-container
+        image: "{{ required "Required value 'image.repository' must be defined !" .Values.image.repository }}:{{ required "Required value 'image.tag' must be defined !" .Values.image.tag }}"
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        workingDir: /data
+        {{- with .Values.image.command }}
+        command:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        {{- regexReplaceAll "(?m)^  " (include "chart.containerSecurityContext" .) "" }}
+        {{- regexReplaceAll "(?m)^  " (include "chart.containerEnv" .) "" }}
+        ports:
+          # Knative allows one port, named http1 or h2c
+          - name: http1
+            containerPort: {{ include "chart.container-port" . }}
+            protocol: TCP
+        {{- include "chart.probes" . | nindent 8 }}
+        resources: {{- include "chart.resources" . | nindent 10 }}
+        volumeMounts:
+          - name: dshm
+            mountPath: /dev/shm
+          - name: {{ .Release.Name }}-storage
+            mountPath: /data
+      {{- with .Values.extraContainers }}
+      {{- toYaml . | nindent 6 }}
+      {{- end }}
+    {{- regexReplaceAll "(?m)^  " (include "chart.initContainers" .) "" }}
+    volumes:
+      {{- regexReplaceAll "(?m)^  " (include "chart.volumes" .) "" }}
+    {{- with .Values.nodeSelector }}
+    nodeSelector:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+    {{- with .Values.tolerations }}
+    tolerations:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+{{- end }}
