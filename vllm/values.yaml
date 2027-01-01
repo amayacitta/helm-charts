@@ -353,6 +353,14 @@ extraInit:
       # Annotations for the Job's pod, e.g. sidecar.istio.io/inject: "false" so an Istio
       # sidecar doesn't stop the Job completing
       podAnnotations: {}
+      # The copy is usually CPU bound (TLS and checksums): raise the CPU limit for large models
+      resources:
+        requests:
+          cpu: 200m
+          memory: 1Gi
+        limits:
+          cpu: 500m
+          memory: 2Gi
       # Command to execute
       command: ["/bin/bash"]
       # Arguments for the download job

@@ -75,13 +75,10 @@ spec:
         - name: {{ .Release.Name }}-storage
           mountPath: /data
         {{- include "chart.s3TlsVolumeMount" . | nindent 8 }}
+      {{- with .Values.extraInit.modelDownload.downloadJob.resources }}
       resources:
-        requests:
-          cpu: 200m
-          memory: 1Gi
-        limits:
-          cpu: 500m
-          memory: 2Gi
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
     restartPolicy: OnFailure
     volumes:
     {{- include "chart.storageVolume" . | nindent 4 }}
