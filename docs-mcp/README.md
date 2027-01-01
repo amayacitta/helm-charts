@@ -4,6 +4,7 @@ A Go [MCP](https://modelcontextprotocol.io) server (streamable HTTP, `/mcp`) tha
 
 - `image/`: server source and Dockerfile (node:22 + git + the Go binary). Built to `ghcr.io/<owner>/docs-mcp` by `.github/workflows/build-docs-mcp.yaml`.
 - Chart: this directory, published to GHCR by `release-charts.yaml`.
+- Agent skills: [amayacitta/ai-skills](https://github.com/amayacitta/ai-skills).
 
 ## Tools
 
