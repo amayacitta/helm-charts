@@ -42,11 +42,9 @@ spec:
         - name: "vllm"
           image: "{{ required "Required value 'image.repository' must be defined !" .Values.image.repository }}:{{ required "Required value 'image.tag' must be defined !" .Values.image.tag }}"
           workingDir: /data
-          {{- if .Values.image.command }}
+          {{- with (include "chart.command" .) }}
           command :
-            {{- with .Values.image.command }}
-            {{- toYaml . | nindent 10 }}
-            {{- end }}
+            {{- . | nindent 10 }}
           {{- end }}
           {{- include "chart.containerSecurityContext" . }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}

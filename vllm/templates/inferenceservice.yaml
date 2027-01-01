@@ -58,9 +58,9 @@ spec:
         image: "{{ required "Required value 'image.repository' must be defined !" .Values.image.repository }}:{{ required "Required value 'image.tag' must be defined !" .Values.image.tag }}"
         imagePullPolicy: {{ .Values.image.pullPolicy }}
         workingDir: /data
-        {{- with .Values.image.command }}
+        {{- with (include "chart.command" .) }}
         command:
-          {{- toYaml . | nindent 10 }}
+          {{- . | nindent 10 }}
         {{- end }}
         {{- regexReplaceAll "(?m)^  " (include "chart.containerSecurityContext" .) "" }}
         {{- regexReplaceAll "(?m)^  " (include "chart.containerEnv" .) "" }}

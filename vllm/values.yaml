@@ -32,6 +32,20 @@ resources:
 # e.g. - NVIDIA-A100-SXM4-80GB
 gpuModels: []
 
+# Model to serve. Setting id is enough: the chart works out the rest from it
+model:
+  # Hugging Face style id, e.g. Qwen/Qwen2.5-1.5B-Instruct. When set, it replaces image.command,
+  # extraInit.modelDownload.modelId and extraInit.s3modelpath. Leave empty to set those yourself.
+  # With extraInit.modelDownload.enabled, vLLM loads /data/<id> copied from <s3Prefix>/<id>/ in the
+  # bucket; otherwise vLLM downloads <id> from Hugging Face.
+  id: ""
+  # Parent folder of the model in the bucket (the hf-model-download chart's s3.path)
+  s3Prefix: models
+  # Model name exposed by the API; defaults to the part of id after the "/"
+  servedName: ""
+  # Extra "vllm serve" flags, e.g. ["--max-model-len", "8192"]
+  extraArgs: []
+
 # Image configuration
 image:
   env:

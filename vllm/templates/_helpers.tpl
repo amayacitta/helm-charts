@@ -155,9 +155,9 @@ runAsUser: {{ . }}
       name: {{ $secret | quote }}
       key: S3_SECRET_KEY
 - name: S3_PATH
-  value: {{ required "Value 'extraInit.s3modelpath' must be defined !" .Values.extraInit.s3modelpath | quote }}
+  value: {{ include "chart.s3ModelPath" . | quote }}
 - name: MODEL_DIR
-  value: {{ printf "/data/%s" (required "Value 'extraInit.modelDownload.modelId' must be defined !" .Values.extraInit.modelDownload.modelId) | quote }}
+  value: {{ printf "/data/%s" (include "chart.modelId" .) | quote }}
 {{- if hasKey .Values.extraInit "awsEc2MetadataDisabled" }}
 - name: AWS_EC2_METADATA_DISABLED
   value: {{ .Values.extraInit.awsEc2MetadataDisabled | toString | quote }}
@@ -401,4 +401,50 @@ Pod volumes
         {{- if .Values.extraInit.modelDownload.enabled }}
         {{- include "chart.s3TlsVolume" . | nindent 8 }}
         {{- end }}
+{{- end }}
+
+{{/*
+Model settings. When model.id is set it drives the S3 path, the local folder and the vLLM command.
+Otherwise extraInit.s3modelpath, extraInit.modelDownload.modelId and image.command are used.
+*/}}
+{{- define "chart.modelId" -}}
+{{- if .Values.model.id -}}
+{{-   trimAll "/" .Values.model.id -}}
+{{- else -}}
+{{-   required "Value 'model.id' or 'extraInit.modelDownload.modelId' must be defined !" .Values.extraInit.modelDownload.modelId -}}
+{{- end -}}
+{{- end }}
+
+{{- define "chart.s3ModelPath" -}}
+{{- if .Values.model.id -}}
+{{-   with trimAll "/" (.Values.model.s3Prefix | default "") }}{{ . }}/{{ end }}{{ include "chart.modelId" . }}/
+{{- else -}}
+{{-   required "Value 'model.id' or 'extraInit.s3modelpath' must be defined !" .Values.extraInit.s3modelpath -}}
+{{- end -}}
+{{- end }}
+
+{{- define "chart.command" -}}
+{{- if .Values.model.id -}}
+{{- $id := include "chart.modelId" . -}}
+{{- $path := ternary (printf "/data/%s" $id) $id .Values.extraInit.modelDownload.enabled -}}
+{{- $name := .Values.model.servedName | default (base $id) -}}
+{{- $args := list "vllm" "serve" $path "--served-model-name" $name -}}
+{{- $listen := list "--host" "0.0.0.0" "--port" (include "chart.container-port" .) -}}
+{{- toYaml (concat $args (.Values.model.extraArgs | default list) $listen) -}}
+{{- else -}}
+{{- with .Values.image.command }}{{ toYaml . }}{{ end -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+With model.id the Job name carries a hash of the model paths: a Job's pod template is immutable,
+so a new model needs a new Job
+*/}}
+{{- define "chart.downloadJobName" -}}
+{{- if .Values.model.id -}}
+{{- $hash := printf "%s %s" (include "chart.s3ModelPath" .) (include "chart.modelId" .) | sha256sum | trunc 8 -}}
+{{- printf "%s-%s" (printf "%s-init-vllm" .Release.Name | trunc 54 | trimSuffix "-") $hash -}}
+{{- else -}}
+{{- printf "%s-init-vllm" .Release.Name -}}
+{{- end -}}
 {{- end }}

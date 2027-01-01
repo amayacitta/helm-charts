@@ -2,7 +2,7 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: "{{ .Release.Name }}-init-vllm"
+  name: {{ include "chart.downloadJobName" . | quote }}
   namespace: {{ .Release.Namespace }}
   labels:
     {{- include "chart.metadataLabels" . | nindent 4 }}

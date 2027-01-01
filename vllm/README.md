@@ -35,7 +35,40 @@ image:
     - "8000"
 ```
 
+### Just the model name
+
+Set `model.id` and the chart works out everything else about the model:
+
+```yaml
+model:
+  id: RedHatAI/Qwen3-Coder-Next-NVFP4
+  servedName: Qwen3-Coder-Next    # optional, defaults to Qwen3-Coder-Next-NVFP4
+  extraArgs:                      # optional tuning flags for "vllm serve"
+    - --tool-call-parser
+    - qwen3_coder
+    - --enable-auto-tool-choice
+extraInit:
+  modelDownload:
+    enabled: true
+    endpointUrl: https://s3.example.com
+    bucketName: ai-model-cache
+```
+
+| Derived from `model.id` | Value |
+|---|---|
+| S3 folder | `<model.s3Prefix>/<id>/` (prefix default `models`) |
+| Local folder | `/data/<id>` |
+| vLLM model | `/data/<id>` with S3 download on, otherwise `<id>` from Hugging Face |
+| API model name | `model.servedName`, or the part after the `/` |
+| Listener | `--host 0.0.0.0 --port <containerPort>` |
+
+- `image.command`, `extraInit.modelDownload.modelId` and `extraInit.s3modelpath` are ignored while `model.id` is set.
+- The download Job is named `<release>-init-vllm-<hash>`, so changing the model creates a new Job instead of failing on the old one.
+- The model must already be in the bucket. If the S3 folder is empty the download copies nothing and vLLM fails to start.
+
 ### Model source
+
+The settings below apply when `model.id` is empty.
 
 The model volume is mounted at `/data`, which is also the container's working directory. `image.command` takes the model location (default `/data/Qwen/Qwen2.5-1.5B-Instruct`), which is `/data/<model ID>` for the S3 and pre-populated volume sources. Use a plain Hugging Face model ID (e.g. `Qwen/Qwen2.5-1.5B-Instruct`) to have vLLM download it into `HF_HOME` (`/data/.cache/huggingface`) at startup:
 
@@ -207,4 +240,4 @@ while true; do
 done
 ```
 
-For an S3 download, watch the Job instead: `kubectl -n $NAMESPACE logs job/<release>-init-vllm -f`.
+For an S3 download, watch the Job instead: `kubectl -n $NAMESPACE logs job/<release>-init-vllm -f` (with `model.id` the name ends in a hash, see `kubectl get jobs`).
