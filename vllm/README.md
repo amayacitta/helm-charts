@@ -136,6 +136,20 @@ extraInit:
 
 Watch the copy with `kubectl -n <namespace> get jobs`, then `kubectl -n <namespace> logs job/<job-name> -f`. The name starts `<release>-init-vllm`, with a hash added when `model.id` is set, so that changing the model creates a new Job.
 
+### Namespaces with Istio injection
+
+A sidecar keeps running after the copy ends, so the Job never completes. Leave it out of the Job:
+
+```yaml
+extraInit:
+  modelDownload:
+    downloadJob:
+      podAnnotations:
+        sidecar.istio.io/inject: "false"
+```
+
+A Job can't be edited once created, so delete an existing download Job when you change this.
+
 ### Private or self-signed CA
 
 Give the chart the CA certificate in one of these ways:

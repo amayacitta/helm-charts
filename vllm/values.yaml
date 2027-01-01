@@ -350,6 +350,9 @@ extraInit:
       # Seconds before a finished Job is garbage-collected. Leave unset under Argo CD,
       # otherwise the deleted Job shows as OutOfSync and self-heal re-runs the download.
       ttlSecondsAfterFinished: null
+      # Annotations for the Job's pod, e.g. sidecar.istio.io/inject: "false" so an Istio
+      # sidecar doesn't stop the Job completing
+      podAnnotations: {}
       # Command to execute
       command: ["/bin/bash"]
       # Arguments for the download job

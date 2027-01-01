@@ -16,6 +16,10 @@ spec:
      labels:
        app.kubernetes.io/name: {{ .Chart.Name }}-init
        app.kubernetes.io/instance: {{ .Release.Name }}
+     {{- with .Values.extraInit.modelDownload.downloadJob.podAnnotations }}
+     annotations:
+       {{- toYaml . | nindent 8 }}
+     {{- end }}
    spec:
     # The model PVC is typically ReadWriteOnce: co-locate with the vLLM pod (scheduled
     # first, waits in its init container) so both can mount the volume.
