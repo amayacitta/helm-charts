@@ -183,7 +183,7 @@ istio:
   host: ""
   # Gateways to bind to, e.g. ["istio-system/example"]
   gateways: []
-  # Path segment to match as "/<prefix>/" and "/<prefix>"; defaults to the release namespace
+  # Path segment to match as "/<prefix>/" and "/<prefix>"; every path is matched when empty
   pathPrefix: ""
   # Rewrite the matched URI (set to "" to disable)
   rewriteUri: "/"
